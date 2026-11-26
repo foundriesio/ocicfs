@@ -257,6 +257,25 @@ func (s *Store) Platforms(ctx context.Context, root digest.Digest) ([]ocispec.Pl
 // malformed entry that cannot be keyed simply is not deleted, so it is
 // skipped with a warning rather than failing the whole walk.
 func (s *Store) Walk(ctx context.Context, fn func(root digest.Digest, p ocispec.Platform) error) error {
+	return s.WalkNames(ctx, func(root digest.Digest, named ocispec.Platform) error {
+		path, _, err := s.bindingPath(root, named)
+		if err != nil {
+			return err
+		}
+		p, err := bindingPlatform(path, filepath.Base(path))
+		if err != nil {
+			slog.Warn("imagestore: skipping unreadable binding", "path", path, "err", err)
+			return nil
+		}
+		return fn(root, p)
+	})
+}
+
+// WalkNames calls fn for every binding file on disk as the (root, platform)
+// key its path spells, without reading the file: one whose document cannot
+// be read is listed too, and Get of its key says why. A file whose path
+// spells no key is skipped with a warning.
+func (s *Store) WalkNames(ctx context.Context, fn func(root digest.Digest, p ocispec.Platform) error) error {
 	base := filepath.Join(s.root, "images", "sha256")
 	err := filepath.WalkDir(base, func(path string, de fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -278,13 +297,15 @@ func (s *Store) Walk(ctx context.Context, fn func(root digest.Digest, p ocispec.
 			return nil
 		}
 		root := digest.NewDigestFromEncoded(digest.SHA256, parts[0]+parts[1])
-		if digestutil.ValidateSHA256(root) != nil {
-			slog.Warn("imagestore: skipping foreign entry under images", "path", path)
-			return nil
+		// The name is <os>-<arch>[-<variant>].json, and Get reads the file
+		// the platform's canonical spelling names, so only that spelling
+		// is a key.
+		var p ocispec.Platform
+		if name := strings.Split(strings.TrimSuffix(parts[2], ".json"), "-"); len(name) == 2 || len(name) == 3 {
+			p = ocispec.Platform{OS: name[0], Architecture: name[1], Variant: strings.Join(name[2:], "")}
 		}
-		p, err := bindingPlatform(path, parts[2])
-		if err != nil {
-			slog.Warn("imagestore: skipping unreadable binding", "path", path, "err", err)
+		if _, filename, err := platformPath(p); digestutil.ValidateSHA256(root) != nil || err != nil || filename+".json" != parts[2] {
+			slog.Warn("imagestore: skipping foreign entry under images", "path", path)
 			return nil
 		}
 		return fn(root, p)
@@ -537,17 +558,23 @@ func validateBinding(doc bindingDoc, wantPlatform platformDoc) error {
 	return nil
 }
 
-func platformPath(p ocispec.Platform) (platformDoc, string, error) {
-	arch := strings.ToLower(p.Architecture)
-	variant := strings.ToLower(p.Variant)
-	// Canonicalize the architecture's default variant to empty: runtime.GOARCH
-	// yields no variant, while an image config may name the default explicitly
-	// (e.g. arm64/v8). Treating them as one key makes a host's linux/arm64 and
-	// an image's linux/arm64/v8 resolve to the same binding.
-	if variant == defaultVariant(arch) {
-		variant = ""
+// CanonicalPlatform returns p in the spelling bindings are keyed by: lower
+// case, and without the variant when it is the architecture's default.
+// runtime.GOARCH yields no variant, while an image config may name the
+// default explicitly (e.g. arm64/v8); as one key, a host's linux/arm64 and an
+// image's linux/arm64/v8 resolve to the same binding.
+func CanonicalPlatform(p ocispec.Platform) ocispec.Platform {
+	c := ocispec.Platform{OS: strings.ToLower(p.OS), Architecture: strings.ToLower(p.Architecture), Variant: strings.ToLower(p.Variant)}
+	if c.Variant == defaultVariant(c.Architecture) {
+		c.Variant = ""
 	}
-	parts := []string{strings.ToLower(p.OS), arch}
+	return c
+}
+
+func platformPath(p ocispec.Platform) (platformDoc, string, error) {
+	p = CanonicalPlatform(p)
+	arch, variant := p.Architecture, p.Variant
+	parts := []string{p.OS, arch}
 	if variant != "" {
 		parts = append(parts, variant)
 	}

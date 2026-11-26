@@ -454,6 +454,28 @@ func TestWalkListsBindingsAndSkipsForeign(t *testing.T) {
 		!got[second.String()+" linux/arm64"] {
 		t.Fatalf("Walk = %#v, want both bindings", got)
 	}
+
+	// A binding whose document cannot be read is skipped by Walk and listed
+	// by WalkNames, under the key its path spells.
+	path, _, err := s.bindingPath(second, ocispec.Platform{OS: "linux", Architecture: "arm64"})
+	if err != nil {
+		t.Fatalf("bindingPath: %v", err)
+	}
+	if err := os.WriteFile(path, []byte("{"), 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	for name, walk := range map[string]func(context.Context, func(digest.Digest, ocispec.Platform) error) error{"Walk": s.Walk, "WalkNames": s.WalkNames} {
+		got := map[string]bool{}
+		if err := walk(context.Background(), func(root digest.Digest, p ocispec.Platform) error {
+			got[root.String()+" "+p.OS+"/"+p.Architecture] = true
+			return nil
+		}); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !got[first.String()+" linux/amd64"] || got[second.String()+" linux/arm64"] != (name == "WalkNames") {
+			t.Fatalf("%s over an unreadable binding = %#v", name, got)
+		}
+	}
 }
 
 func TestSavedLayerPutGetDelete(t *testing.T) {

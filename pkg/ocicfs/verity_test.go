@@ -20,7 +20,7 @@ import (
 
 // requiredHint is the remedy a required-mode measurement of an object
 // without fs-verity names.
-const requiredHint = "carries no fs-verity, which this build requires"
+const requiredHint = "carries no fs-verity, which this store requires"
 
 // plainStoreRoot returns a store root on a filesystem without fs-verity (the
 // test temp dir: tmpfs or overlayfs), skipping when it unexpectedly has it.

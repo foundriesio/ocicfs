@@ -739,7 +739,7 @@ VAUTO=bin/ocicfs
 VREQ="$VDIR/ocicfs-required"
 VOFF="$VDIR/ocicfs-off"
 vref="e2e@$digest"
-MISMATCH="carries no fs-verity, which this build requires"
+MISMATCH="carries no fs-verity, which this store requires"
 
 # expect_state checks the verity line binary $1, built in mode $2, prints
 # for store $3 against the state $4, and that every object in the store
