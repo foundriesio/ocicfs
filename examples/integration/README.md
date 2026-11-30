@@ -27,3 +27,74 @@ Use a disposable Ubuntu 24.04 machine. The scripts replace Docker and containerd
 1. Set the versions that the [workflow](../../.github/workflows/integration-example.yml) sets in `env`.
 2. Set `IMAGE` to a private repository you can push to, and log in to its registry with `docker login`.
 3. Run the scripts in order from the repository root. After `4-update.sh`, run either `5-rollback.sh` or `5-finalize.sh`.
+
+## On Qualcomm Linux
+
+The `qcom-container-orchestration-image` of [meta-qcom-distro](https://github.com/qualcomm-linux/meta-qcom-distro) ships ocicfs and cfs-snapshotter, so the device needs neither `0-prerequisites.sh` nor `2-host-setup.sh`. Verified on an RB3 Gen 2.
+
+1. Enable the snapshotter's preloaded mode and make it Docker's storage driver. On a pre-built image, run as root on the device:
+
+   ```
+   sed -i 's|^CFS_OPTS=.*|CFS_OPTS="-admit=preloaded"|' /etc/default/cfs-snapshotter
+   mkdir -p /etc/systemd/system/docker.service.d
+   printf '[Service]\nEnvironment=DOCKER_DRIVER=cfs\n' >/etc/systemd/system/docker.service.d/cfs-snapshotter.conf
+   systemctl daemon-reload
+   systemctl restart cfs-snapshotter docker
+   ```
+
+   That is enough for the preloaded pulls below. For `docker load` or builds on the device, containerd also needs the snapshotter's differ, so build the image that way instead, with this line in `local.conf`:
+
+   ```
+   PACKAGECONFIG:append:pn-cfs-snapshotter = " preloaded docker-default"
+   ```
+
+2. On an Ubuntu machine, publish the example for arm64 as in [Running it yourself](#running-it-yourself). It writes the two image references and the archive of version 1 to `work/`; copy that directory to the device. Make the repository public, or log in to its registry with `docker login` as root on the device.
+
+   ```
+   docker run --privileged --rm tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install arm64
+   DOCKER_DEFAULT_PLATFORM=linux/arm64 examples/integration/1-publish.sh
+   ```
+
+3. On the device, as root, preload version 1 and run it, then update to version 2:
+
+   ```
+   # The two published versions, each pinned to its digest.
+   v1=$(cat work/v1.ref) v2=$(cat work/v2.ref)
+
+   # Import version 1 from the archive into the store; no registry needed.
+   ocicfs pull --from-tar work/v1.tar "$v1"
+   # Register it with Docker: this downloads the manifest and config, not
+   # the layers, which are already in the store.
+   docker pull "$v1"
+   docker run --detach --name app-v1 "$v1"
+
+   # Download only the files of version 2 that the store lacks.
+   ocicfs pull --delta "$v2"
+   docker pull "$v2"
+   # Switch the workload. Version 1 is stopped, not removed, so a rollback
+   # only has to start it again.
+   docker stop app-v1
+   docker run --detach --name app-v2 "$v2"
+   ```
+
+4. Keep version 2 by removing version 1, as [`5-finalize.sh`](5-finalize.sh) does:
+
+   ```
+   docker rm app-v1
+   docker image rm "$v1"
+   # The snapshotter lets go of the image a moment after docker image rm
+   # returns, so retry until the store can remove it.
+   until ocicfs remove "$v1"; do sleep 2; done
+   until ocicfs gc; do sleep 2; done
+   ```
+
+   Or roll back, as [`5-rollback.sh`](5-rollback.sh) does: switch back to version 1, then remove version 2:
+
+   ```
+   docker stop app-v2
+   docker start app-v1
+   docker rm app-v2
+   docker image rm "$v2"
+   until ocicfs remove "$v2"; do sleep 2; done
+   until ocicfs gc; do sleep 2; done
+   ```
