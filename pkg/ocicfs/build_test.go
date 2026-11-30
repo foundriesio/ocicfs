@@ -166,8 +166,8 @@ func TestBuildFailedNewBuildLeavesGCRunnable(t *testing.T) {
 	}
 	ref := "registry.example.com/team/app@sha256:" + strings.Repeat("a", 64)
 	_, err = eng.NewBuild(context.Background(), ref, WithBlobSource(&memBlobSource{}), WithFromDir(t.TempDir()))
-	if err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
-		t.Fatalf("NewBuild error = %v, want the option conflict", err)
+	if err == nil || !strings.Contains(err.Error(), "mutually exclusive") || !strings.HasPrefix(err.Error(), "build "+ref+": ") {
+		t.Fatalf("NewBuild error = %v, want the option conflict under the build's prefix", err)
 	}
 	if _, err := eng.GC(context.Background()); err != nil {
 		t.Fatalf("GC after a failed NewBuild: %v", err)
@@ -190,15 +190,20 @@ func TestBuildFailedFinishReleasesLock(t *testing.T) {
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
-		b, err := eng.NewBuild(context.Background(), "registry.example.com/team/app@"+root.String(), WithBlobSource(src))
+		ref := "registry.example.com/team/app@" + root.String()
+		b, err := eng.NewBuild(context.Background(), ref, WithBlobSource(src))
 		if err != nil {
 			t.Fatalf("NewBuild: %v", err)
 		}
-		if _, err := b.Finish(context.Background()); err == nil || !strings.Contains(err.Error(), "diff_id mismatch") {
-			t.Fatalf("Finish error = %v, want diff_id mismatch", err)
+		if _, err := b.Finish(context.Background()); err == nil || !strings.Contains(err.Error(), "diff_id mismatch") || !strings.HasPrefix(err.Error(), "build "+ref+": ") {
+			t.Fatalf("Finish error = %v, want diff_id mismatch under the build's prefix", err)
 		}
 		if _, err := eng.GC(context.Background()); err != nil {
 			t.Fatalf("GC after a failed Finish: %v", err)
+		}
+		// A pull runs the same build and reports the failure as a pull's.
+		if _, err := eng.Pull(context.Background(), ref, WithBlobSource(src)); err == nil || !strings.Contains(err.Error(), "diff_id mismatch") || !strings.HasPrefix(err.Error(), "pull "+ref+": ") {
+			t.Fatalf("Pull error = %v, want diff_id mismatch under the pull's prefix", err)
 		}
 		b.Close()
 		if _, err := eng.GC(context.Background()); err != nil {

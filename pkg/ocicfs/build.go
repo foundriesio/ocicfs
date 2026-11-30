@@ -30,8 +30,10 @@ import (
 // call and waits for a Finish that is already writing, and only then takes
 // mu to release the lock.
 type build struct {
-	e        *engine
-	ref      string
+	e   *engine
+	ref string
+	// op prefixes the build's errors: "build", or "pull" when Pull drives it.
+	op       string
 	desc     descended
 	fetched  []byte // root bytes the descent fetched, stored by the cached tail
 	platform ocispec.Platform
@@ -59,7 +61,7 @@ var errBuildClosed = errors.New("build is closed")
 func (e *engine) NewBuild(ctx context.Context, ref string, opts ...PullOption) (Build, error) {
 	b, err := e.newBuild(ctx, ref, pullOptions(opts))
 	if err != nil {
-		return nil, fmt.Errorf("pull %s: %w", ref, err)
+		return nil, fmt.Errorf("build %s: %w", ref, err)
 	}
 	return b, nil
 }
@@ -131,7 +133,7 @@ func (e *engine) openBuild(ctx context.Context, ref string, cfg PullOptions) (b 
 	if err != nil {
 		return nil, nil, "", err
 	}
-	b = &build{e: e, ref: ref, desc: desc, fetched: fetched, platform: platform, hold: cfg.Hold, unlock: unlock}
+	b = &build{e: e, ref: ref, op: "build", desc: desc, fetched: fetched, platform: platform, hold: cfg.Hold, unlock: unlock}
 
 	cached, ok, err := verifiedPulledImage(ctx, e.obj, e.img, desc.Identity, platform)
 	if err != nil {
@@ -182,7 +184,7 @@ func (b *build) Ingest(ctx context.Context, i int) error {
 	// The caller's cancellation interrupts the wait and nothing else: the
 	// scans go on, so it is not the build's failure.
 	if cerr := ctx.Err(); cerr != nil && errors.Is(err, cerr) {
-		return fmt.Errorf("pull %s: %w", b.ref, err)
+		return fmt.Errorf("%s %s: %w", b.op, b.ref, err)
 	}
 	b.fail(err)
 	return b.err
@@ -339,7 +341,7 @@ func (b *build) want(root, identity ocispec.Descriptor, platform ocispec.Platfor
 	return b.hold, nil
 }
 
-// fail records err, wrapped with the pull's reference, as the build's sticky
+// fail records err, wrapped with the build's reference, as the build's sticky
 // error unless one is recorded already. A call the materialize build reports
 // as interrupted by Close is recorded as this build's own closed state. The
 // caller holds mu.
@@ -350,7 +352,7 @@ func (b *build) fail(err error) {
 	if errors.Is(err, materialize.ErrClosed) {
 		err = errBuildClosed
 	}
-	b.err = fmt.Errorf("pull %s: %w", b.ref, err)
+	b.err = fmt.Errorf("%s %s: %w", b.op, b.ref, err)
 }
 
 // release drops the store lock exactly once across Finish and Close.
