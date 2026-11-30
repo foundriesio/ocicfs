@@ -8,6 +8,9 @@
 #
 # Needs:    IMAGE         repository to push to, such as ghcr.io/acme/app
 #           TAG_SUFFIX    optional, keeps the tags of concurrent runs apart
+#           DOCKER_DEFAULT_PLATFORM
+#                         optional, builds for another device, such as
+#                         linux/arm64
 # Produces: work/v1.ref, work/v2.ref    the image references to deploy
 #           work/v1.tar                 version 1 as an archive
 
@@ -41,5 +44,7 @@ publish() {
 publish v1
 publish v2
 
-# Save version 1 to an archive, for preloading without a registry.
-ocicfs copy --output work/v1.tar "$(cat work/v1.ref)"
+# Save version 1 to an archive, for preloading without a registry. The
+# archive keeps one platform: the host's, or the one the image was built for.
+ocicfs copy ${DOCKER_DEFAULT_PLATFORM:+--platform "$DOCKER_DEFAULT_PLATFORM"} \
+	--output work/v1.tar "$(cat work/v1.ref)"
