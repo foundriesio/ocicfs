@@ -43,6 +43,7 @@ func (e *engine) Pull(ctx context.Context, ref string, opts ...PullOption) (*Ima
 		return nil, fmt.Errorf("pull %s: %w", ref, err)
 	}
 	defer b.Close()
+	b.op = "pull"
 	return b.Finish(ctx)
 }
 
