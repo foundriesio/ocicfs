@@ -80,10 +80,17 @@ store damage) are counted but not listed.
 A wanted image gc cannot fully enumerate — a reference record that does not
 decode, a chain that does not resolve to the recorded identity, a missing
 binding, an unreadable composefs image — aborts the whole collection with
-nothing deleted, naming the root and the remedy (`ocicfs pull` to restore it,
-`ocicfs remove` or `ocicfs release` to stop wanting it). Keeping garbage one
-cycle longer is always safe; deleting live data an offline device cannot
-re-fetch is not. There is no partial sweep.
+nothing deleted, naming the root and the remedy: `ocicfs pull` to restore it,
+or `ocicfs remove` to stop wanting a reference. A hold is released only by
+the program that took it: `ocicfs release` drops a hold taken with `ocicfs
+hold`; never release a hold another program owns. Keeping
+garbage one cycle longer is always safe; deleting live data an offline device
+cannot re-fetch is not. There is no partial sweep.
+
+`ocicfs fsck --fix` can leave such roots: it removes the binding of every
+image it marks `PULL AGAIN`, and gc refuses to run until each of those a
+reference or hold still keeps is pulled again or no longer wanted (see
+[fsck.md](fsck.md#repairing)).
 
 Part of that enumeration is trusting the binding's selection of the composefs
 image, and gc guards it the way a mount does: the image must measure to the

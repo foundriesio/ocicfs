@@ -152,10 +152,18 @@ Reference records and holds are never changed.
 
 **What it costs.** Before the repair, an affected image still mounts and
 only the damaged file fails. After it, the image is wanted but not pulled:
-`ocicfs mount` and `ocicfs inspect` report it as not found, and `ocicfs gc`
-refuses to run and names `ocicfs pull` as the remedy. This lasts until the image is pulled again. An image kept only by a
-hold is not listed by `ocicfs ls` in that state; the fsck report is the list
-to work from.
+`ocicfs mount` and `ocicfs inspect` report it as not found. An image kept
+only by a hold is not listed by `ocicfs ls` in that state; the fsck report
+is the list to work from.
+
+While a reference or a hold still keeps an image that fsck marked `PULL
+AGAIN`, `ocicfs gc` refuses to run and reclaims nothing, for any image. It
+cannot list the files of such an image, and it deletes nothing it cannot
+account for. gc runs again once each such image is pulled again or is no
+longer kept by any reference or hold. A reference is removed with `ocicfs
+remove REF` once nothing holds the image. A hold belongs to the program that
+took it: never release a hold another program owns, such as one
+cfs-snapshotter took (see [With cfs-snapshotter](#with-cfs-snapshotter)).
 
 **What it leaves, reported with `"fixed": false`:**
 
@@ -197,7 +205,8 @@ remove that file from the image's directory under `images/` by hand:
 `ocicfs gc` refuses to run while it is there.
 
 A damaged object that a hold names directly, outside any image, is deleted
-like any other. No pull can bring it back; `ocicfs release` the hold.
+like any other. No pull can bring it back; the program that holds it must
+release its hold.
 
 The repair fails with status 1 and changes nothing when `mkcomposefs` is
 not installed, when another command holds the store lock, in practice a
@@ -219,6 +228,11 @@ With `--fix`, the JSON report describes the store as it was checked, plus:
 nothing is left to pull; the next `ocicfs fsck` gives the new state.
 
 ### With cfs-snapshotter
+
+The snapshotter holds every image Docker has, under holder names starting
+with `cfs-`. Never `ocicfs release` such a hold: `ocicfs gc` would then
+delete the content of an image Docker still lists. Restore the image
+instead, or remove it with `docker image rm`.
 
 This is what a repair of the store under Docker with cfs-snapshotter
 v0.5.0 showed, for a damaged file of an image Docker has:
@@ -244,6 +258,28 @@ v0.5.0 showed, for a damaged file of an image Docker has:
   I/O error for it after the restore, also after `docker restart`. Create
   a new container. A container that did not open the file until the
   restore reads it correctly.
+
+A cfs-snapshotter that restores images on container start does more:
+
+- In its default mode, an image whose binding the repair removed is rebuilt
+  from containerd's content when a container of that image is next created
+  or started (`docker run`, `docker create`, `docker start`). This needs
+  containerd's content store to still hold the image's manifest, config,
+  and every layer. A new container then reads every file; a container that
+  opened a file while it was damaged keeps the I/O error described above.
+- A restore that fails does not fail the container: the snapshotter logs a
+  warning and the container starts as it would have without the restore.
+  A container that started is therefore no proof; run `ocicfs fsck REF`
+  to confirm the image is complete.
+- `docker pull` still restores nothing: it answers that the image is up to
+  date.
+- With `-admit=preloaded` the snapshotter does not rebuild images; only
+  `ocicfs pull REF` restores the image.
+- A damaged object shared by several images removes the binding of every
+  one of them. Each image is restored only when a container of that image
+  starts. Until all of them are restored, the snapshotter's store
+  collection fails and reclaims nothing. Start a container of each such
+  image, or `docker image rm` the ones no longer needed.
 
 ## Limits
 
