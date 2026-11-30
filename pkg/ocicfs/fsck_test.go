@@ -1415,11 +1415,17 @@ func TestFsckFixHeldLooseObject(t *testing.T) {
 
 		report := fsckFix(t, eng)
 		if len(report.Unreferenced) != 1 || report.Unreferenced[0].Fixed == nil || !*report.Unreferenced[0].Fixed ||
-			!strings.Contains(report.Unreferenced[0].Detail, "ocicfs release") {
+			!strings.Contains(report.Unreferenced[0].Detail, "the program that holds it must release its hold") {
 			t.Fatalf("unreferenced = %+v", report.Unreferenced)
 		}
 		if isPresent(octest.ObjectPath(storeRoot, loose)) {
 			t.Fatal("the damaged held object survived the repair")
+		}
+		// gc names the hold too, and does not promise that a pull restores
+		// an object that may be no image.
+		if _, err := eng.GC(context.Background()); err == nil || !strings.Contains(err.Error(), "is missing from the store") ||
+			!strings.Contains(err.Error(), "if it is an image") || strings.Contains(err.Error(), "ocicfs release") {
+			t.Fatalf("GC = %v, want the missing held object abort", err)
 		}
 	})
 }

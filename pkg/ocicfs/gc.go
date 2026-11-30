@@ -289,6 +289,12 @@ type wantedRoot struct {
 	bindings error
 }
 
+// holdRemedy is the advice for a held root gc cannot enumerate. A hold
+// belongs to the program that took it, such as a container runtime that
+// keeps the images it lists: releasing it for that program would let gc
+// delete content the program still counts on.
+const holdRemedy = "run `ocicfs pull` to restore it, or have the program that holds it release its hold; do not release a hold another program owns"
+
 // wantedRoots lists the store's roots: every agent reference record and every
 // held digest. Both listings are strict. A runtime reference names an image
 // on a holder's behalf and pins nothing, so it is not a root: the hold is.
@@ -334,7 +340,7 @@ func (e *engine) wantedRoots(ctx context.Context) ([]wantedRoot, error) {
 		if !present {
 			// Hold records holders only for present content, so the content
 			// was deleted behind the hold's back.
-			r.err = fmt.Errorf("held object %s is missing from the store; run `ocicfs pull` to restore it or `ocicfs release` to stop wanting it", root)
+			r.err = fmt.Errorf("held object %s is missing from the store; `ocicfs pull` restores it if it is an image, otherwise the program that holds it must release its hold", root)
 			roots = append(roots, r)
 			continue
 		}
@@ -361,9 +367,9 @@ func (e *engine) wantedRoots(ctx context.Context) ([]wantedRoot, error) {
 				// Bindings are keyed by the platform-manifest identity, never
 				// by an index, so a pull can never satisfy this hold; only
 				// releasing it can.
-				r.err = fmt.Errorf("held digest %s is an image index, which no binding can ever be keyed by; `ocicfs release` it and hold the image identity instead", root)
+				r.err = fmt.Errorf("held digest %s is an image index, which no binding can ever be keyed by; the program that holds it must release its hold and hold the image identity instead", root)
 			} else {
-				r.err = fmt.Errorf("held image %s has no binding, so its objects cannot be enumerated; run `ocicfs pull` to restore it or `ocicfs release` to stop wanting it", root)
+				r.err = fmt.Errorf("held image %s has no binding, so its objects cannot be enumerated; %s", root, holdRemedy)
 			}
 		}
 		roots = append(roots, r)
@@ -387,12 +393,16 @@ func (e *engine) markImage(ctx context.Context, m *gcMarks, root, wantIdentity d
 	}
 	m.verified[verifyKey] = struct{}{}
 
+	remedy := "run `ocicfs pull` to restore it, or `ocicfs remove` the reference to stop wanting it once no program holds the image, as only the program that holds it may release its hold"
+	if origin == "hold" {
+		remedy = holdRemedy
+	}
 	res, err := e.resolveStoredImage(ctx, root, p)
 	if err != nil {
 		return fmt.Errorf("wanted image %s (%s): %w", wantIdentity, origin, err)
 	}
 	if res.ManifestDesc.Digest != wantIdentity {
-		return fmt.Errorf("wanted image %s (%s): root %s resolves to manifest %s for platform %s; repair the record with `ocicfs pull` or `ocicfs remove`", wantIdentity, origin, root, res.ManifestDesc.Digest, ocilayout.PlatformString(&p))
+		return fmt.Errorf("wanted image %s (%s): root %s resolves to manifest %s for platform %s; repair the record with `ocicfs pull`, or `ocicfs remove` it once no program holds the image", wantIdentity, origin, root, res.ManifestDesc.Digest, ocilayout.PlatformString(&p))
 	}
 	m.sha[res.ManifestDesc.Digest] = struct{}{}
 	m.sha[res.Manifest.Config.Digest] = struct{}{}
@@ -413,7 +423,7 @@ func (e *engine) markImage(ctx context.Context, m *gcMarks, root, wantIdentity d
 
 	b, err := e.img.Get(wantIdentity, res.Platform)
 	if errors.Is(err, imagestore.ErrNotFound) {
-		return fmt.Errorf("wanted image %s (%s) has no binding for platform %s, so its objects cannot be enumerated; run `ocicfs pull` to restore it, or `ocicfs remove`/`ocicfs release` to stop wanting it", wantIdentity, origin, ocilayout.PlatformString(&res.Platform))
+		return fmt.Errorf("wanted image %s (%s) has no binding for platform %s, so its objects cannot be enumerated; %s", wantIdentity, origin, ocilayout.PlatformString(&res.Platform), remedy)
 	}
 	if err != nil {
 		return fmt.Errorf("wanted image %s (%s): %w", wantIdentity, origin, err)
@@ -430,10 +440,10 @@ func (e *engine) markImage(ctx context.Context, m *gcMarks, root, wantIdentity d
 	}
 	measured, err := e.obj.VerityDigest(ctx, b.Descriptor.Digest)
 	if err != nil {
-		return fmt.Errorf("wanted image %s (%s): verify composefs image %s: %w; run `ocicfs pull` to restore it, or `ocicfs remove`/`ocicfs release` to stop wanting it", wantIdentity, origin, b.Descriptor.Digest, err)
+		return fmt.Errorf("wanted image %s (%s): verify composefs image %s: %w; %s", wantIdentity, origin, b.Descriptor.Digest, err, remedy)
 	}
 	if measured != expected {
-		return fmt.Errorf("wanted image %s (%s): composefs image %s measures fs-verity %s, expected %s; the binding does not select this image's own composefs object — run `ocicfs remove` then `ocicfs pull` to repair it", wantIdentity, origin, b.Descriptor.Digest, measured, expected)
+		return fmt.Errorf("wanted image %s (%s): composefs image %s measures fs-verity %s, expected %s; the binding does not select this image's own composefs object — run `ocicfs remove` then `ocicfs pull` to repair it; a program that holds the image must release its hold first", wantIdentity, origin, b.Descriptor.Digest, measured, expected)
 	}
 	m.sha[b.Descriptor.Digest] = struct{}{}
 
@@ -443,7 +453,7 @@ func (e *engine) markImage(ctx context.Context, m *gcMarks, root, wantIdentity d
 	}
 	names, err := composefs.ReferencedObjects(ctx, imagePath)
 	if err != nil {
-		return fmt.Errorf("wanted image %s (%s): %w; run `ocicfs pull` to restore it, or `ocicfs remove`/`ocicfs release` to stop wanting it", wantIdentity, origin, err)
+		return fmt.Errorf("wanted image %s (%s): %w; %s", wantIdentity, origin, err, remedy)
 	}
 	for _, name := range names {
 		m.objects[name] = struct{}{}
@@ -472,7 +482,7 @@ const (
 func (e *engine) heldRootKind(root digest.Digest) (heldKind, error) {
 	f, err := e.obj.Open(root)
 	if errors.Is(err, os.ErrNotExist) {
-		return heldLoose, fmt.Errorf("held object %s is missing from the store; run `ocicfs pull` to restore it or `ocicfs release` to stop wanting it", root)
+		return heldLoose, fmt.Errorf("held object %s is missing from the store; `ocicfs pull` restores it if it is an image, otherwise the program that holds it must release its hold", root)
 	}
 	if err != nil {
 		return heldLoose, err
