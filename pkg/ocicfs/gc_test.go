@@ -455,10 +455,31 @@ func TestGCAbortsOnBrokenRoots(t *testing.T) {
 			t.Fatalf("remove binding: %v", err)
 		}
 		_, err := eng.GC(ctx)
-		if err == nil || !strings.Contains(err.Error(), "has no binding") {
-			t.Fatalf("GC = %v, want the missing-binding abort", err)
+		if err == nil || !strings.Contains(err.Error(), "has no binding") ||
+			!strings.Contains(err.Error(), "`ocicfs remove` the reference to stop wanting it") || strings.Contains(err.Error(), "ocicfs release") {
+			t.Fatalf("GC = %v, want the missing-binding abort naming pull or remove", err)
 		}
 		assertObjectExists(t, storeRoot, gcUniqueDigest("nobinding"))
+	})
+
+	t.Run("referenced and held image missing its binding", func(t *testing.T) {
+		eng, storeRoot, lay := gcEngine(t, "mixednobinding")
+		if err := eng.Hold(ctx, lay.Ref, "keeper"); err != nil {
+			t.Fatalf("Hold: %v", err)
+		}
+		if err := os.Remove(octest.BindingPath(storeRoot, lay.Root, lay.Platform)); err != nil {
+			t.Fatalf("remove binding: %v", err)
+		}
+		_, err := eng.GC(ctx)
+		if err == nil || !strings.Contains(err.Error(), "has no binding") ||
+			!strings.Contains(err.Error(), "once no program holds the image") || strings.Contains(err.Error(), "--force") {
+			t.Fatalf("GC = %v, want the missing-binding abort leaving remove until the hold is released", err)
+		}
+		// The remedy holds: remove refuses while the hold stands.
+		if err := eng.Remove(ctx, lay.Ref); err == nil || !strings.Contains(err.Error(), "held by keeper") {
+			t.Fatalf("Remove = %v, want the refusal naming the holder", err)
+		}
+		assertObjectExists(t, storeRoot, gcUniqueDigest("mixednobinding"))
 	})
 
 	t.Run("held image with no binding", func(t *testing.T) {
@@ -473,8 +494,9 @@ func TestGCAbortsOnBrokenRoots(t *testing.T) {
 			t.Fatalf("remove binding: %v", err)
 		}
 		_, err := eng.GC(ctx)
-		if err == nil || !strings.Contains(err.Error(), "held image") || !strings.Contains(err.Error(), "no binding") {
-			t.Fatalf("GC = %v, want the held-no-binding abort", err)
+		if err == nil || !strings.Contains(err.Error(), "held image") || !strings.Contains(err.Error(), "no binding") ||
+			!strings.Contains(err.Error(), "do not release a hold another program owns") || strings.Contains(err.Error(), "ocicfs release") {
+			t.Fatalf("GC = %v, want the held-no-binding abort leaving the release to the hold's owner", err)
 		}
 		assertObjectExists(t, storeRoot, gcUniqueDigest("heldnobinding"))
 	})
@@ -546,8 +568,16 @@ func TestGCAbortsOnBrokenRoots(t *testing.T) {
 			t.Fatalf("write binding: %v", err)
 		}
 		_, err = eng.GC(ctx)
-		if err == nil || !strings.Contains(err.Error(), "does not select this image's own composefs object") {
+		if err == nil || !strings.Contains(err.Error(), "does not select this image's own composefs object") ||
+			!strings.Contains(err.Error(), "a program that holds the image must release its hold first") {
 			t.Fatalf("GC = %v, want the repointed-binding abort", err)
+		}
+		// The remedy holds: remove refuses while a hold stands.
+		if err := eng.Hold(ctx, layA.Ref, "keeper"); err != nil {
+			t.Fatalf("Hold: %v", err)
+		}
+		if err := eng.Remove(ctx, layA.Ref); err == nil || !strings.Contains(err.Error(), "held by keeper") {
+			t.Fatalf("Remove = %v, want the refusal naming the holder", err)
 		}
 		assertObjectExists(t, storeRoot, gcUniqueDigest("repointkeep"))
 		assertObjectExists(t, storeRoot, gcUniqueDigest("repointother"))

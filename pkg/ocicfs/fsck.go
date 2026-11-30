@@ -462,7 +462,7 @@ func (e *engine) describeImage(ctx context.Context, root, wantIdentity digest.Di
 	img.platform = res.Platform
 	need(res.ManifestDesc.Digest, res.ConfigDesc.Digest)
 	if wantIdentity != "" && res.ManifestDesc.Digest != wantIdentity {
-		img.err = fmt.Sprintf("root %s resolves to manifest %s, not to %s; repair the record with `ocicfs pull` or `ocicfs remove`", root, res.ManifestDesc.Digest, wantIdentity)
+		img.err = fmt.Sprintf("root %s resolves to manifest %s, not to %s; repair the record with `ocicfs pull`, or `ocicfs remove` it once no program holds the image", root, res.ManifestDesc.Digest, wantIdentity)
 		return img
 	}
 	img.identity = res.ManifestDesc.Digest
@@ -557,7 +557,7 @@ func (c *fsckCheck) checkImage(ctx context.Context, img *fsckImage) error {
 		}
 		c.claim(img, entry, res)
 		if d == img.composefs && res.Status == objectstore.ObjectOK && res.Fsverity != img.expected && img.err == "" {
-			img.err = fmt.Sprintf("composefs image %s has fs-verity digest %s, expected %s; run `ocicfs remove` then `ocicfs pull` to repair it", d, res.Fsverity, img.expected)
+			img.err = fmt.Sprintf("composefs image %s has fs-verity digest %s, expected %s; run `ocicfs remove` then `ocicfs pull` to repair it; a program that holds the image must release its hold first", d, res.Fsverity, img.expected)
 		}
 	}
 	for _, name := range img.names {
@@ -737,7 +737,7 @@ func (e *engine) fsckFix(ctx context.Context, c *fsckCheck, images []*fsckImage,
 			kept[t.entry.Digest] = true
 		}
 		if out.fixed && t.res.Status == objectstore.ObjectDamaged && loose[t.entry.Digest] {
-			out.detail = "held directly, so no pull can restore it; run `ocicfs release` for it"
+			out.detail = "held directly, so no pull can restore it; the program that holds it must release its hold"
 		}
 		outcomes[t.entry] = out
 	}
