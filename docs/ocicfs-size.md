@@ -9,8 +9,12 @@ Results for real updates of public images are in
 
 ## Build and run
 
-Build the separate binary from the ocicfs repository root. It is not
-included in release archives or the Debian package.
+Download `ocicfs-size_<ver>_linux_<arch>.tar.gz` or
+`ocicfs-size_<ver>_<arch>.deb` from the
+[releases page](https://github.com/foundriesio/ocicfs/releases) and check it
+against `ocicfs_<ver>_checksums.txt`, as [INSTALL.md](../INSTALL.md) does for
+ocicfs. The tool has its own archive and package; those of ocicfs do not
+include it. Or build it from the ocicfs repository root:
 
 ```sh
 make ocicfs-size

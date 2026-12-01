@@ -24,3 +24,16 @@ Description: OCI-native content delivery and mount engine for edge devices
  The mount, unmount, ls, inspect, hold, release, remove and gc commands
  work out of the box. pull and seal build EROFS images via mkcomposefs and
  need the composefs package (or another source of mkcomposefs) installed.
+
+Package: ocicfs-size
+Architecture: any
+Depends: ${misc:Depends},
+         ${shlibs:Depends}
+Static-Built-Using: ${misc:Static-Built-Using}
+Description: storage and update-download estimates for OCI images
+ ocicfs-size estimates how much disk space a set of OCI images needs under
+ several storage models, ocicfs among them, and how much an update of
+ those images downloads.
+ .
+ It is a planning tool for a developer or CI machine. It needs neither
+ ocicfs nor a container runtime, and it is not meant for the device.

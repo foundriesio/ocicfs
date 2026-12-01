@@ -94,7 +94,7 @@ jobs:
             E2E_IMAGE=docker.io/library/busybox@sha256:fd8d9aa63ba2f0982b5304e1ee8d3b90a210bc1ffb5314d980eb6962f1a9715d
             E2E_LAYOUT="$PWD/.e2e-layout"
             E2E_ARCHIVE="$PWD/.buildx/oci.tar"
-            make build test test-e2e size install DESTDIR=/tmp/install-check
+            make build ocicfs-size test test-e2e size install DESTDIR=/tmp/install-check
             && test -x /tmp/install-check/usr/local/bin/ocicfs
           push: never
 
@@ -110,28 +110,34 @@ jobs:
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "artifact=$(./scripts/release-artifacts.sh version)" >> "$GITHUB_OUTPUT"
 
-      - name: Validate the binary
+      - name: Validate the binaries
         env:
           EXPECTED_VERSION: ${{ steps.ver.outputs.expected }}
           EXPECTED_REVISION: ${{ steps.ver.outputs.revision }}
-        run: ./scripts/release-check.sh binary ${{ matrix.arch }}
+        run: |
+          ./scripts/release-check.sh binary ${{ matrix.arch }}
+          ./scripts/release-check.sh binary ${{ matrix.arch }} ocicfs-size
 
-      - name: Build and test the deb
+      - name: Build and test the debs
         run: make deb deb-lint deb-test
 
-      - name: Assemble and validate the archive
+      - name: Assemble and validate the archives
         run: |
           ./scripts/release-artifacts.sh archive ${{ matrix.arch }}
-          ./scripts/release-check.sh archive \
-            "dist/ocicfs_${{ steps.ver.outputs.artifact }}_linux_${{ matrix.arch }}.tar.gz" \
-            ${{ matrix.arch }}
+          for name in ocicfs ocicfs-size; do
+            ./scripts/release-check.sh archive \
+              "dist/${name}_${{ steps.ver.outputs.artifact }}_linux_${{ matrix.arch }}.tar.gz" \
+              ${{ matrix.arch }}
+          done
 
       # INSTALL.md's archive steps on clean containers — alpine has no
       # glibc, so this also proves the static-linkage claim at runtime.
-      - name: Install-test the archive
+      - name: Install-test the archives
         run: |
-          ./scripts/release-check.sh install \
-            "dist/ocicfs_${{ steps.ver.outputs.artifact }}_linux_${{ matrix.arch }}.tar.gz"
+          for name in ocicfs ocicfs-size; do
+            ./scripts/release-check.sh install \
+              "dist/${name}_${{ steps.ver.outputs.artifact }}_linux_${{ matrix.arch }}.tar.gz"
+          done
 
       - name: Generate the SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
@@ -142,8 +148,17 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
 
-      - name: Collect the deb
-        run: cp bin/deb/ocicfs_*.deb dist/
+      - name: Generate the ocicfs-size SBOM
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          file: bin/ocicfs-size
+          format: spdx-json
+          output-file: dist/ocicfs-size_${{ steps.ver.outputs.artifact }}_linux_${{ matrix.arch }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Collect the debs
+        run: cp bin/deb/ocicfs_*.deb bin/deb/ocicfs-size_*.deb dist/
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -193,7 +208,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for f in dist/ocicfs_*.tar.gz dist/ocicfs_*.deb; do
+          for f in dist/ocicfs_*.tar.gz dist/ocicfs_*.deb dist/ocicfs-size_*.tar.gz dist/ocicfs-size_*.deb; do
             gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"
           done
 

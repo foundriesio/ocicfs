@@ -1,0 +1,4 @@
+# The binary is deliberately fully static (cgo disabled), as ocicfs is.
+ocicfs-size: statically-linked-binary [usr/bin/ocicfs-size]
+# No manual page yet; docs/ocicfs-size.md is installed as documentation.
+ocicfs-size: no-manual-page [usr/bin/ocicfs-size]

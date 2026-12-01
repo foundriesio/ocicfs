@@ -41,8 +41,9 @@ build:
 	CGO_ENABLED=0 $(GO) build $(GOFLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(BIN)/$(CMD) ./cmd/$(CMD)
 
 # ocicfs-size compiles the off-device storage-estimate tool into bin/. It is
-# built only on request: no default target, install, package or release
-# artifact includes it. test and vet still cover its sources.
+# built only on request: no default target or install includes it, and a
+# release ships it as its own archive and package, apart from ocicfs. test
+# and vet still cover its sources.
 .PHONY: ocicfs-size
 ocicfs-size:
 	CGO_ENABLED=0 $(GO) build $(GOFLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(BIN)/ocicfs-size ./cmd/ocicfs-size
@@ -119,9 +120,10 @@ endif
 deb-image:
 	docker build -t $(DEB_IMAGE) debian
 
-# deb builds the .deb (plus .changes/.buildinfo) into $(DEB_OUT). VERSION,
-# REVISION and DEB_VERSION are passed in explicitly: inside the container the
-# git-derived defaults would silently fall back to "dev".
+# deb builds the ocicfs and ocicfs-size .deb packages (plus .changes and
+# .buildinfo) into $(DEB_OUT). VERSION, REVISION and DEB_VERSION are passed
+# in explicitly: inside the container the git-derived defaults would
+# silently fall back to "dev".
 .PHONY: deb
 deb: deb-image
 	mkdir -p $(DEB_OUT)
