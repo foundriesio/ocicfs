@@ -13,7 +13,7 @@ export GOFLAGS = -buildvcs=false -mod=readonly
 # Debian exports C/C++ hardening LDFLAGS (e.g. -Wl,-z,relro) that must not
 # reach the Go linker.
 override_dh_auto_build:
-	env -u LDFLAGS $(MAKE) build
+	env -u LDFLAGS $(MAKE) build ocicfs-size
 
 # The unit suite runs in the dev container; the packaging build only compiles.
 override_dh_auto_test:
@@ -21,6 +21,7 @@ override_dh_auto_test:
 
 override_dh_auto_install:
 	install -D -m 0755 bin/ocicfs debian/ocicfs/usr/bin/ocicfs
+	install -D -m 0755 bin/ocicfs-size debian/ocicfs-size/usr/bin/ocicfs-size
 	bin/ocicfs completion bash > ocicfs.bash
 	install -D -m 0644 ocicfs.bash debian/ocicfs/usr/share/bash-completion/completions/ocicfs
 	bin/ocicfs completion zsh > ocicfs.zsh

@@ -44,7 +44,8 @@ maintainer's job is choosing the version, writing the summary, and tagging.
 3. The workflow builds both architectures, validates everything, uploads
    all artifacts to a **draft** release, and finalizes it as the last step.
    `-rc.N` tags are marked pre-release.
-4. Verify the release page: two `.tar.gz` archives, two `.deb` packages,
+4. Verify the release page: four `.tar.gz` archives and four `.deb`
+   packages (ocicfs and ocicfs-size, each for two architectures),
    `checksums.txt` listing every artifact including the SBOMs, the source
    archives, and notes consisting of your tag message (plus the generated
    pull-request list when a previous stable release exists).
