@@ -42,11 +42,13 @@ The `qcom-container-orchestration-image` of [meta-qcom-distro](https://github.co
    systemctl restart cfs-snapshotter docker
    ```
 
-   That is enough for the preloaded pulls below. For `docker load` or builds on the device, containerd also needs the snapshotter's differ, so build the image that way instead, with this line in `local.conf`:
+   That is enough for the preloaded pulls below. For `docker load`, containerd also needs the snapshotter's differ, so build the image that way instead, with this line in `local.conf`:
 
    ```
    PACKAGECONFIG:append:pn-cfs-snapshotter = " preloaded docker-default"
    ```
+
+   Either way, Docker runs only images already in the ocicfs store: import an archive with `ocicfs pull --from-tar` before `docker load`, and build images off the device.
 
 2. On an Ubuntu machine, publish the example for arm64 as in [Running it yourself](#running-it-yourself). It writes the two image references and the archive of version 1 to `work/`; copy that directory to the device. Make the repository public, or log in to its registry with `docker login` as root on the device.
 
