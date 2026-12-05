@@ -81,7 +81,7 @@ func ReadOnly(ctx context.Context, s Spec) error {
 	}
 	// noacl: the image carries no POSIX ACL xattrs, so disable ACL lookups on
 	// the metadata tree rather than paying for misses on every access.
-	if err := unix.Mount(dev.Name(), scratch, "erofs", unix.MS_RDONLY, "noacl"); err != nil {
+	if err := mountErofs(dev.Name(), scratch, "noacl"); err != nil {
 		removeDir(scratch)
 		return fmt.Errorf("mount: erofs %s on %s: %w", dev.Name(), scratch, err)
 	}
@@ -163,7 +163,7 @@ func MetadataOnly(ctx context.Context, s Spec) error {
 	// it detaches when the mount (which holds its own reference) is torn down.
 	defer warnClose("mount: failed to close loop device", dev)
 
-	if err := unix.Mount(dev.Name(), s.Target, "erofs", unix.MS_RDONLY, ""); err != nil {
+	if err := mountErofs(dev.Name(), s.Target, ""); err != nil {
 		return fmt.Errorf("mount: erofs %s on %s: %w", dev.Name(), s.Target, err)
 	}
 	return nil

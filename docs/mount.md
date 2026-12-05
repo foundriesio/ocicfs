@@ -186,6 +186,34 @@ Before returning, ocicfs lazily detaches the scratch mountpoint. The
 overlay keeps the metadata, loop device, and image's in-use lock alive
 until the target is unmounted.
 
+### SELinux labels
+
+The EROFS metadata keeps no `security.selinux` attribute: the only
+extended attribute an image keeps is `security.capability`. Mounted as
+is on an SELinux host, every file would get the policy's default label,
+`unlabeled_t`, which confined container engines and containers may not
+use.
+
+On an SELinux host, both mount paths therefore mount the metadata with
+`context=` set to the read-only container content label of the
+configured policy. That label is the `ro_file` entry of
+`/etc/selinux/<SELINUXTYPE>/contexts/lxc_contexts`, where `SELINUXTYPE`
+comes from `/etc/selinux/config` and defaults to `targeted`. On a
+targeted policy it is typically
+`system_u:object_r:container_ro_file_t:s0`.
+
+An overlay stacked on the metadata without its own `context=` inherits
+that label, including copy-ups and new files in a writable upper layer.
+A consumer that needs writable content labeled for its containers
+mounts the overlay with its own `context=`.
+
+The mounting process needs permission to mount, relabel and unmount a
+filesystem with that label. If the configuration provides no usable
+label, or the kernel refuses the labeled mount, ocicfs logs a warning
+once and mounts the metadata unlabeled, as on a host without SELinux.
+The kernel refuses it, for example, when the loaded policy lacks the
+type or the mounting process may not relabel.
+
 ### Mounts and garbage collection
 
 During setup, mount holds the store lock shared. It also takes a shared
