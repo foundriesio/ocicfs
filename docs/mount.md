@@ -186,6 +186,55 @@ Before returning, ocicfs lazily detaches the scratch mountpoint. The
 overlay keeps the metadata, loop device, and image's in-use lock alive
 until the target is unmounted.
 
+### SELinux labels
+
+The EROFS metadata keeps no `security.selinux` attribute: the only
+extended attribute an image keeps is `security.capability`. Mounted as
+is on an SELinux host, every file would get the policy's default label,
+`unlabeled_t`, which confined container engines and containers may not
+use.
+
+On an SELinux host, both mount paths therefore mount the metadata with
+`context=` set to a container content label of the configured policy:
+an entry of `/etc/selinux/<SELINUXTYPE>/contexts/lxc_contexts`, where
+`SELINUXTYPE` comes from `/etc/selinux/config` and defaults to
+`targeted`.
+
+- A read-only mount uses the `ro_file` entry, the label for read-only
+  container content. On a targeted policy it is typically
+  `system_u:object_r:container_ro_file_t:s0`.
+- A metadata-only mount uses the `file` entry, the label for writable
+  container content, typically `system_u:object_r:container_file_t:s0`.
+
+An overlay stacked on the metadata without its own `context=` gives each
+file the label of the layer it comes from, including copy-ups and new
+files in a writable upper layer. Container engines that assemble the
+rootfs of a container from snapshots, such as Docker with the containerd
+image store, pass no label for that overlay, so a confined container,
+running as `container_t` for example, can modify and run the files of
+its image only if the metadata carries the writable label. A consumer
+that labels the content of its containers itself, with MCS categories
+for example, mounts the overlay with its own `context=`.
+
+The mounting process needs permission to mount, relabel and unmount a
+filesystem with the label. If the kernel refuses the labeled mount, for
+example because the loaded policy lacks the type or the mounting process
+may not relabel, the mount fails. If the configuration provides no
+usable label, as with a policy that has no container types, ocicfs logs
+a warning once and mounts the metadata unlabeled, as on a host without
+SELinux.
+
+The overlay serves file data from the store objects, which keep the
+label of the store. Since mainline commit `82544d36b172`, "selinux: fix
+overlayfs mmap() and mprotect() access checks", SELinux checks the
+access of the process that mounted the overlay to them when a process
+maps a file from the overlay or changes the protection of such a
+mapping. Kernels without it check the container's own access when it
+changes the protection of a mapping, as the dynamic loader does for
+shared libraries. A confined container may not use the store objects,
+so it cannot load the shared libraries of its image. See
+[Kernel requirements](#kernel-requirements).
+
 ### Mounts and garbage collection
 
 During setup, mount holds the store lock shared. It also takes a shared
@@ -223,3 +272,9 @@ The kernel needs EROFS and these overlayfs features:
 Use Linux 6.6 or a vendor kernel carrying all of these features. Below
 that floor, mount fails with the overlay mount's error. There is no
 fallback.
+
+On an SELinux host, confined containers also need mainline commit
+`82544d36b172`, "selinux: fix overlayfs mmap() and mprotect() access
+checks": Linux 7.1, or 6.6.144, 6.12.95, 6.18.38 or 7.0.4 and later in
+those stable series. The 6.19 series never got it. See
+[SELinux labels](#selinux-labels).

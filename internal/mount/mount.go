@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/foundriesio/ocicfs/internal/digestutil"
+	"github.com/foundriesio/ocicfs/internal/selinux"
 	"github.com/foundriesio/ocicfs/internal/verity"
 )
 
@@ -81,7 +82,7 @@ func ReadOnly(ctx context.Context, s Spec) error {
 	}
 	// noacl: the image carries no POSIX ACL xattrs, so disable ACL lookups on
 	// the metadata tree rather than paying for misses on every access.
-	if err := unix.Mount(dev.Name(), scratch, "erofs", unix.MS_RDONLY, "noacl"); err != nil {
+	if err := mountErofs(dev.Name(), scratch, "noacl", selinux.ROFile); err != nil {
 		removeDir(scratch)
 		return fmt.Errorf("mount: erofs %s on %s: %w", dev.Name(), scratch, err)
 	}
@@ -163,7 +164,11 @@ func MetadataOnly(ctx context.Context, s Spec) error {
 	// it detaches when the mount (which holds its own reference) is torn down.
 	defer warnClose("mount: failed to close loop device", dev)
 
-	if err := unix.Mount(dev.Name(), s.Target, "erofs", unix.MS_RDONLY, ""); err != nil {
+	// The caller stacks a writable overlay on the metadata, and an overlay
+	// without a label of its own gives each file the label of the layer it
+	// comes from, copy-ups and new files included. Labeled as writable
+	// container content, a confined container can modify and run its image.
+	if err := mountErofs(dev.Name(), s.Target, "", selinux.File); err != nil {
 		return fmt.Errorf("mount: erofs %s on %s: %w", dev.Name(), s.Target, err)
 	}
 	return nil
