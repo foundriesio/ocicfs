@@ -56,7 +56,9 @@ Decide when and how to preload container images onto the host/device.
 **How to preload**
 
 1. [Pull images directly from a registry][registry-pull] with `ocicfs pull`, then [run `docker pull`][preload-run] to register them with the runtime. The image is already in the store, so `docker pull` downloads only the manifest and config, not the layers. Docker 29.9 or newer needs [`"lazy-pull": true`][lazy-pull] for this.
-2. [Save images to an OCI archive][copy], [import it][from-archive] with `ocicfs pull`, then [load it into the runtime][offline-load]. `docker load` copies the archive's layers into containerd's content store, so this path does not save that storage. To save it, register the imported image with `docker pull` instead of loading it. That downloads the manifest and config, so the registry must be reachable at that moment and the first start is not fully offline.
+2. [Save images to an OCI archive][copy], [import it][from-archive] with `ocicfs pull`, then [load it into the runtime][offline-load]. `docker load` copies the archive's layers into containerd's content store, so this path does not save that storage. To save it, register the imported image in one of two ways instead of loading it:
+   1. Run `docker pull`. It downloads only the manifest and config, so the registry must be reachable at that moment and the first start is not fully offline.
+   2. [Import the archive with `ctr`][offline-discard]. This stays fully offline.
 
 ## Updating
 
@@ -87,6 +89,7 @@ Use [ocicfs-size](ocicfs-size.md) to estimate the storage an update needs. Use [
 [runtime-pull]: https://github.com/foundriesio/cfs-snapshotter/blob/main/docs/running.md#pulling-without-staging-first
 [preload-run]: https://github.com/foundriesio/cfs-snapshotter/blob/main/docs/running.md#preload-pull-and-run
 [offline-load]: https://github.com/foundriesio/cfs-snapshotter/blob/main/docs/running.md#loading-images-offline-docker-load
+[offline-discard]: https://github.com/foundriesio/cfs-snapshotter/blob/main/docs/running.md#load-without-keeping-layer-archives-preloaded-mode
 [retention]: https://github.com/foundriesio/cfs-snapshotter/blob/main/docs/running.md#image-retention-and-garbage-collection
 [layer-format]: pull.md#layer-format-and-verification
 [seal]: seal.md

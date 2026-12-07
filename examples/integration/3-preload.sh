@@ -27,7 +27,9 @@ store_bytes=$(sudo du --summarize --bytes /var/lib/ocicfs/objects | cut -f1)
 # `docker pull` downloads its manifest and config, not its layers. It
 # needs the registry for that, so the first start is not fully offline.
 # `docker load` of the archive would be, but it keeps a copy of the
-# archive's layers in containerd's content store.
+# archive's layers in containerd's content store. To register the image
+# offline without that copy, import the archive with `ctr` instead; see
+# "How to preload" in docs/integration.md.
 docker pull "$v1"
 
 # 3. Start the workload and check it. `--network none` gives the container
