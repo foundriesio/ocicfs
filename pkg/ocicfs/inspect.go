@@ -5,6 +5,7 @@ package ocicfs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -43,12 +44,9 @@ func (e *engine) inspect(ctx context.Context, ref string) (*ImageInfo, error) {
 		return nil, err
 	}
 
-	b, err := e.img.Get(res.ManifestDesc.Digest, res.Platform)
+	b, err := e.binding(res)
 	if err != nil {
-		if errors.Is(err, imagestore.ErrNotFound) {
-			return nil, fmt.Errorf("no composefs image for this platform; run `ocicfs pull` first: %w", errors.Join(ErrNotFound, err))
-		}
-		return nil, fmt.Errorf("read image binding: %w", err)
+		return nil, err
 	}
 
 	return &ImageInfo{
@@ -60,6 +58,103 @@ func (e *engine) inspect(ctx context.Context, ref string) (*ImageInfo, error) {
 		RootfsSize:     b.RootfsSize,
 		Layers:         layerTable(res),
 	}, nil
+}
+
+// binding returns the composefs binding recorded for a resolved image. A
+// missing binding means the image's metadata is stored but the image was not
+// built for this platform, and is reported as ErrNotFound with the remedy.
+func (e *engine) binding(res ocichain.Resolved) (imagestore.Binding, error) {
+	b, err := e.img.Get(res.ManifestDesc.Digest, res.Platform)
+	if err != nil {
+		if errors.Is(err, imagestore.ErrNotFound) {
+			return imagestore.Binding{}, fmt.Errorf("no composefs image for this platform; run `ocicfs pull` first: %w", errors.Join(ErrNotFound, err))
+		}
+		return imagestore.Binding{}, fmt.Errorf("read image binding: %w", err)
+	}
+	return b, nil
+}
+
+// Metadata returns the verified OCI metadata of an image present in the local
+// store.
+func (e *engine) Metadata(ctx context.Context, ref string) (*ImageMetadata, error) {
+	md, err := e.metadata(ctx, ref)
+	if err != nil {
+		return nil, fmt.Errorf("metadata %s: %w", ref, err)
+	}
+	return md, nil
+}
+
+func (e *engine) metadata(ctx context.Context, ref string) (*ImageMetadata, error) {
+	root, err := e.metadataRoot(ref)
+	if root == "" {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	res, err := e.resolveStoredImage(ctx, root, hostPlatform())
+	if err != nil {
+		return nil, err
+	}
+	if _, err := e.binding(res); err != nil {
+		return nil, err
+	}
+
+	md := &ImageMetadata{
+		Manifest: MetadataBlob{
+			Descriptor: withMediaType(res.ManifestDesc, res.ManifestBytes, ocispec.MediaTypeImageManifest),
+			Bytes:      res.ManifestBytes,
+		},
+		Config: MetadataBlob{
+			Descriptor: withMediaType(res.ConfigDesc, nil, ocispec.MediaTypeImageConfig),
+			Bytes:      res.ConfigBytes,
+		},
+	}
+	if res.RootDesc.Digest != res.ManifestDesc.Digest {
+		md.Index = &MetadataBlob{
+			Descriptor: withMediaType(res.RootDesc, res.RootBytes, ocispec.MediaTypeImageIndex),
+			Bytes:      res.RootBytes,
+		}
+	}
+	return md, nil
+}
+
+// metadataRoot returns the digest ref's metadata chain starts at: a pinned
+// digest as typed, or, for any other ref, the digest its most recent pull
+// resolved to, which is the index when the reference named one. The digest is
+// empty when the reference cannot be resolved locally.
+func (e *engine) metadataRoot(ref string) (digest.Digest, error) {
+	root, pinned, err := e.localAnchor(ref)
+	if root == "" || pinned {
+		return root, err
+	}
+	normalized, err := NormalizeRef(ref)
+	if err != nil {
+		return "", err
+	}
+	rec, err := e.refs.Get(normalized)
+	if err != nil {
+		return "", fmt.Errorf("read reference record: %w", err)
+	}
+	return rec.Resolved.Digest, nil
+}
+
+// withMediaType returns desc with a media type: the one it already carries,
+// else the one the blob declares about itself, else fallback.
+func withMediaType(desc ocispec.Descriptor, blob []byte, fallback string) ocispec.Descriptor {
+	if desc.MediaType != "" {
+		return desc
+	}
+	var declared struct {
+		MediaType string `json:"mediaType"`
+	}
+	if err := json.Unmarshal(blob, &declared); err == nil && declared.MediaType != "" {
+		desc.MediaType = declared.MediaType
+		return desc
+	}
+	desc.MediaType = fallback
+	return desc
 }
 
 // resolveStoredImage reads and hash-verifies the stored metadata chain that

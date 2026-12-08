@@ -101,6 +101,26 @@ type LayerInfo struct {
 	CreatedBy string
 }
 
+// ImageMetadata is the OCI metadata of a locally stored image, each blob
+// hash-verified against the digest that names it: what a container runtime
+// records to know the image without fetching it.
+type ImageMetadata struct {
+	// Index is the image index the reference names, or nil when the
+	// reference names the platform image manifest directly.
+	Index *MetadataBlob
+	// Manifest is the platform image manifest: the image's identity.
+	Manifest MetadataBlob
+	// Config is the image config the manifest names.
+	Config MetadataBlob
+}
+
+// MetadataBlob is one metadata blob and the descriptor that names it. The
+// descriptor always carries a media type.
+type MetadataBlob struct {
+	Descriptor ocispec.Descriptor
+	Bytes      []byte
+}
+
 // BlobSource opens the raw blob bytes for a descriptor. An embedder supplies
 // one to pull an image out of content it already holds, for example a container
 // runtime's content store. Open may be called concurrently, and a build calls
@@ -436,6 +456,14 @@ type Engine interface {
 	// index does not offer the host platform is a
 	// different, permanent condition and is reported as its own error.
 	Inspect(ctx context.Context, ref string) (*ImageInfo, error)
+	// Metadata returns the verified OCI metadata of an image already present
+	// in the local store: the image index when the reference names one, the
+	// platform image manifest, and its config. It reads only local state and
+	// never fetches over the network. A digest-pinned ref starts at the
+	// digest as typed; any other ref starts at what its most recent pull
+	// resolved to, so a tag that named an index yields that index. It reports
+	// an image that has not been pulled as Inspect does.
+	Metadata(ctx context.Context, ref string) (*ImageMetadata, error)
 	// List returns the images present in the local store, each reporting the
 	// identity digest it is stored under.
 	List(ctx context.Context) ([]Image, error)
