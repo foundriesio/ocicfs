@@ -388,3 +388,79 @@ func seedMetadata(t *testing.T, obj *objectstore.Store, lay octest.Layout) {
 		}
 	}
 }
+
+func TestMetadataRejectsUnknownImage(t *testing.T) {
+	eng := newInspectEngine(t)
+	for _, tc := range []struct {
+		name, ref string
+		notFound  bool
+	}{
+		{"unrecorded tag", "repo/app:latest", true},
+		{"unpulled digest", digest.SHA256.FromString("absent").String(), true},
+		{"malformed pin", "app@sha256:nothex", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := eng.Metadata(context.Background(), tc.ref)
+			if err == nil || errors.Is(err, ErrNotFound) != tc.notFound {
+				t.Fatalf("Metadata(%s) error = %v, want ErrNotFound: %v", tc.ref, err, tc.notFound)
+			}
+		})
+	}
+}
+
+// TestMetadataE2E pulls an image a tag names through an index and checks that
+// Metadata returns the stored blobs, each hashing to its descriptor, and the
+// index only for a reference that names it.
+func TestMetadataE2E(t *testing.T) {
+	storeRoot := verityStoreRoot(t)
+	lay := identityLayout(t, "metadata payload past the sixty-four byte inline limit\n")
+	useRemoteDefaultTransport(t, failTransport{})
+
+	ref := "registry.example.com/team/meta:latest"
+	eng := newEngine(t, storeRoot)
+	if _, err := eng.Pull(context.Background(), ref,
+		WithBlobSource(layoutBlobs(t, lay.Dir)), WithResolvedRoot(lay.Root)); devtest.IsVerityUnsupported(err) {
+		t.Skipf("fs-verity unsupported on the test filesystem: %v", err)
+	} else if err != nil {
+		t.Fatalf("Pull: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name, ref string
+		wantIndex bool
+	}{
+		{"tag that named the index", ref, true},
+		{"index digest", lay.Root.String(), true},
+		{"manifest digest", lay.Manifest.String(), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			md, err := eng.Metadata(context.Background(), tc.ref)
+			if err != nil {
+				t.Fatalf("Metadata: %v", err)
+			}
+			if (md.Index != nil) != tc.wantIndex {
+				t.Fatalf("index present = %v, want %v", md.Index != nil, tc.wantIndex)
+			}
+			blobs := map[string]MetadataBlob{"manifest": md.Manifest, "config": md.Config}
+			want := map[string]digest.Digest{"manifest": lay.Manifest, "config": lay.Config}
+			if md.Index != nil {
+				blobs["index"], want["index"] = *md.Index, lay.Root
+			}
+			for kind, blob := range blobs {
+				desc := blob.Descriptor
+				if desc.Digest != want[kind] {
+					t.Errorf("%s digest = %s, want %s", kind, desc.Digest, want[kind])
+				}
+				if got := digest.FromBytes(blob.Bytes); got != desc.Digest {
+					t.Errorf("%s bytes hash to %s, descriptor names %s", kind, got, desc.Digest)
+				}
+				if desc.Size != int64(len(blob.Bytes)) {
+					t.Errorf("%s size = %d, want %d", kind, desc.Size, len(blob.Bytes))
+				}
+				if desc.MediaType == "" {
+					t.Errorf("%s descriptor carries no media type", kind)
+				}
+			}
+		})
+	}
+}
