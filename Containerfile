@@ -68,8 +68,8 @@ RUN MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH)" \
 # Rust-free.
 FROM rust:${RUST_VERSION}-${DEBIAN_RELEASE} AS cfsctl-builder
 
-# v0.9.2.
-ARG COMPOSEFS_RS_COMMIT=f720d6c79ac6b082fb1e182eed3b291f88e2a7f4
+# v0.10.1.
+ARG COMPOSEFS_RS_COMMIT=9e20e108876790b34500e24607a76ff2e5377fc5
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
