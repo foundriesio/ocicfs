@@ -126,7 +126,7 @@ file, so the pull succeeds and the damaged object stays. So every damaged
 object has to go first.
 
 1. Make a source for the affected images reachable: the registry, or the
-   archive an image was loaded from. `mkcomposefs` must be installed.
+   archive an image was loaded from.
 2. Run `ocicfs fsck --fix`. It exits 3 and marks each image to pull.
 3. Pull every marked image: `ocicfs pull REF`, `ocicfs pull --delta REF`,
    or `ocicfs pull --from-tar ARCHIVE REF`. Each image needs its own pull
@@ -208,14 +208,14 @@ A damaged object that a hold names directly, outside any image, is deleted
 like any other. No pull can bring it back; the program that holds it must
 release its hold.
 
-The repair fails with status 1 and changes nothing when `mkcomposefs` is
-not installed, when another command holds the store lock, in practice a
-running pull ("store busy"; retry; a mounted image does not make the store
-busy), or when the second check of a failed object stops on an error that
-is not evidence about its bytes. It is not atomic after its first change:
-if it is interrupted, run it again. Its deletions are made durable at the
-end of the run, so after a power loss during a repair the store can be as
-it was before the command, with the same damage to repair.
+The repair fails with status 1 and changes nothing when another command
+holds the store lock, in practice a running pull ("store busy"; retry; a
+mounted image does not make the store busy), or when the second check of a
+failed object stops on an error that is not evidence about its bytes. It is
+not atomic after its first change: if it is interrupted, run it again. Its
+deletions are made durable at the end of the run, so after a power loss
+during a repair the store can be as it was before the command, with the same
+damage to repair.
 
 With `--fix`, the JSON report describes the store as it was checked, plus:
 

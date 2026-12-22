@@ -73,11 +73,16 @@
 #                 (uncompressed tar, one image saved by name) to run
 #                 through the lifecycle with pull --from-tar and no
 #                 reference; skipped when unset
+#   E2E_PREV_OCICFS  an ocicfs binary of the last release: it must seal the
+#                 two sealed images to the digests this build does, so an
+#                 image sealed by either pulls with the other; skipped
+#                 when unset
 set -euo pipefail
 
 IMAGE="${E2E_IMAGE:-docker.io/library/busybox:latest}"
 LAYOUT="${E2E_LAYOUT:-/tmp/ocicfs-e2e-layout}"
 ARCHIVE="${E2E_ARCHIVE:-}"
+PREV="${E2E_PREV_OCICFS:-}"
 STORE=""
 MNT=""
 OVL=""
@@ -350,6 +355,11 @@ cfromdir="$("${KN[@]}" seal --dry-run --from-dir "$IMGDIR/layout" --format json 
 [ "$cfromdir" = "$cdry" ] || fail "custom seal --from-dir dry-run digest differs from the registry dry-run"
 csealed="$("${KN[@]}" seal --from-dir "$IMGDIR/layout" --format json "$cref" | jq -r .sealed)"
 [ "$csealed" = "$cdry" ] || fail "custom sealed digest differs between dry-run and --from-dir push"
+if [ -n "$PREV" ]; then
+	step "seal with the last release: expect the same digest"
+	cprev="$("$PREV" --root "$IMGDIR/prev-store" seal --dry-run --format json "$cref" | jq -r .sealed)"
+	[ "$cprev" = "$cdry" ] || fail "custom image: the last release seals to $cprev, this build to $cdry"
+fi
 cman="$(crane manifest "127.0.0.1:$port/custom@$csealed")"
 jq -e '.annotations["composefs.merged.erofs.v1.fsverity-sha256-12"] | test("^[0-9a-f]{64}$")' \
 	<<<"$cman" >/dev/null || fail "custom sealed manifest lacks a well-formed merged fsverity annotation"
@@ -500,6 +510,11 @@ sealed_dry="$(jq -r .sealed <<<"$dryrun")"
 [[ "$sealed_dry" == sha256:* ]] || fail "seal --dry-run reported no sealed digest"
 if crane manifest "127.0.0.1:$port/e2e@$sealed_dry" >/dev/null 2>&1; then
 	fail "seal --dry-run pushed the sealed manifest"
+fi
+if [ -n "$PREV" ]; then
+	step "seal with the last release: expect the same digest"
+	sealed_prev="$("$PREV" --root "$IMGDIR/prev-store" seal --dry-run --platform "$platform" --format json "$ref" | jq -r .sealed)"
+	[ "$sealed_prev" = "$sealed_dry" ] || fail "the last release seals to $sealed_prev, this build to $sealed_dry"
 fi
 
 step "seal: expect the dry-run digest, pushed"

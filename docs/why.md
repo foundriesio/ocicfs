@@ -51,8 +51,9 @@ ecosystems:
   transport.
 - On-disk runtime state uses a single decompressed content-addressed store,
   composefs, EROFS, and optional fs-verity.
-- The v1 generator path uses `mkcomposefs`; future composefs-rs adoption should
-  be gated by compatibility and upstream stability.
+- ocicfs writes the v1 image itself, byte for byte as `mkcomposefs` does;
+  future composefs-rs adoption should be gated by compatibility and upstream
+  stability.
 - The device runtime path must not require a custom registry, custom signing
   envelope, always-on FUSE daemon, or duplicated compressed blob cache.
 

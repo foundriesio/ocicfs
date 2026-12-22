@@ -2,22 +2,23 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package composefs generates a composefs/EROFS image from a logical inventory.
-// It owns only the on-disk format: it serialises the inventory as a
-// composefs-dump(5) stream and runs mkcomposefs to turn it into an EROFS image.
+// It owns only the on-disk format: it writes the inventory as an EROFS image
+// or serialises it as a composefs-dump(5) stream.
 package composefs
 
 import (
-	"bufio"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"math"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/foundriesio/ocicfs/pkg/gocomposefs"
 	"github.com/opencontainers/go-digest"
 	"golang.org/x/sys/unix"
 )
@@ -39,9 +40,9 @@ const InlineContentMax = 64
 // its bytes live in a separate fs-verity-sealed CAS object that PAYLOAD redirects
 // into and DIGEST validates, which is what keeps per-file integrity and content
 // dedup. An entry with Hardlink set is another
-// name for an earlier entry: it carries only Path and Hardlink, and mkcomposefs
+// name for an earlier entry: it carries only Path and Hardlink, and the image
 // gives both names one shared inode whose metadata and content come from the
-// target entry. mkcomposefs recomputes directory link counts but takes a leaf's
+// target entry. The image recomputes directory link counts but takes a leaf's
 // st_nlink from the NLINK column, so a multiply-linked entry must carry its
 // name count in Nlink for the mounted inode to report it.
 //
@@ -68,55 +69,149 @@ type Entry struct {
 	MtimeNsec int64             // MTIME (nanoseconds): sub-second part, in [0, 1e9)
 }
 
-// Preflight reports whether the mkcomposefs binary is available. Callers that
-// will eventually reach WriteImage check this up front, so a missing binary
-// fails immediately instead of after the expensive work leading up to it.
-func Preflight() error {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		return fmt.Errorf("composefs: mkcomposefs not found in PATH (install composefs >= 1.0.8): %w", err)
-	}
-	return nil
-}
-
-// WriteImage streams a composefs dump for entries to a temp file beside out and
-// runs mkcomposefs to produce the EROFS image at out. The dump is written
-// straight to the temp file rather than buffered whole in memory.
+// WriteImage writes the composefs EROFS image for entries to out: the bytes
+// mkcomposefs --min-version=1 --max-version=1 writes for the dump WriteDump
+// emits. It stops between two buffers of the image when ctx is done. A partly
+// written out is removed on error.
 func WriteImage(ctx context.Context, out string, entries []Entry) error {
 	if out == "" {
 		return errors.New("composefs: empty output path")
 	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("composefs: write image: %w", err)
+	}
+	// The image counts a file's names itself, and mkcomposefs takes the
+	// count from the dump: the two agree when Nlink is the number of names.
+	links, isLink := make(map[string]int), make(map[string]bool)
+	for i := range entries {
+		if entries[i].Hardlink != "" {
+			links[entries[i].Hardlink]++
+			isLink[entries[i].Path] = true
+		}
+	}
+	image := make([]gocomposefs.Entry, len(entries))
+	for i := range entries {
+		e := &entries[i]
+		var err error
+		if image[i], err = imageEntry(e); err != nil {
+			return fmt.Errorf("composefs: entry %q: %w", e.Path, err)
+		}
+		if isLink[e.Hardlink] {
+			return fmt.Errorf("composefs: entry %q: hard link to the hard link %q", e.Path, e.Hardlink)
+		}
+		if names := 1 + links[e.Path]; e.Hardlink == "" && e.Mode&os.ModeDir == 0 && max(e.Nlink, 1) != names {
+			return fmt.Errorf("composefs: entry %q: link count %d, but %d names", e.Path, e.Nlink, names)
+		}
+		// mkcomposefs refuses a dump line with more xattr text than this.
+		if n := dumpXattrsLen(e.Xattrs); e.Hardlink == "" && n > math.MaxUint16 {
+			return fmt.Errorf("composefs: entry %q: xattrs of %d bytes in the dump, at most %d", e.Path, n, math.MaxUint16)
+		}
+	}
 
-	dumpFile, err := os.CreateTemp(filepath.Dir(out), ".cfsdump-*") // #nosec G304 -- store-owned output dir
+	f, err := os.Create(out) // #nosec G304 -- store-owned output path
 	if err != nil {
-		return fmt.Errorf("composefs: create dump temp: %w", err)
+		return fmt.Errorf("composefs: create image: %w", err)
 	}
-	dumpPath := dumpFile.Name()
-	defer func() { _ = os.Remove(dumpPath) }()
-
-	bw := bufio.NewWriter(dumpFile)
-	if err := WriteDump(bw, entries); err != nil {
-		_ = dumpFile.Close()
-		return err
+	err = gocomposefs.Write(ctxWriter{ctx, f}, image)
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	if err := bw.Flush(); err != nil {
-		_ = dumpFile.Close()
-		return fmt.Errorf("composefs: flush dump: %w", err)
-	}
-	if err := dumpFile.Close(); err != nil {
-		return fmt.Errorf("composefs: close dump: %w", err)
-	}
-
-	// Args are discrete (no shell) and the binary name is fixed; the paths are
-	// store-owned. The version is pinned to 1 (min and max) so the EROFS is always
-	// emitted in the stable V1 format rather than letting mkcomposefs pick the
-	// lowest version that happens to fit.
-	cmd := exec.CommandContext(ctx, "mkcomposefs", "--min-version=1", "--max-version=1", "--from-file", dumpPath, out) // #nosec G204 -- fixed binary, store-owned discrete args
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("composefs: mkcomposefs: %w (stderr=%s)", err, strings.TrimSpace(stderr.String()))
+	if err != nil {
+		if rerr := os.Remove(out); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+			slog.Warn("composefs: failed to remove partial image", "path", out, "err", rerr)
+		}
+		return fmt.Errorf("composefs: write image: %w", err)
 	}
 	return nil
+}
+
+// ctxWriter refuses a write once its context is done.
+type ctxWriter struct {
+	ctx context.Context
+	w   io.Writer
+}
+
+func (c ctxWriter) Write(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.w.Write(p)
+}
+
+// imageEntry converts e to the image writer's entry, refusing what WriteDump
+// refuses and a number the image's 32-bit fields cannot hold.
+func imageEntry(e *Entry) (gocomposefs.Entry, error) {
+	if e.Hardlink != "" {
+		if e.Hardlink[0] != '/' {
+			return gocomposefs.Entry{}, fmt.Errorf("hardlink target must be absolute, got %q", e.Hardlink)
+		}
+		return gocomposefs.Entry{Path: e.Path, Hardlink: e.Hardlink}, nil
+	}
+	var rangeErr error
+	u32 := func(what string, v int64) uint32 {
+		if (v < 0 || v > math.MaxUint32) && rangeErr == nil {
+			rangeErr = fmt.Errorf("%s %d does not fit in 32 bits", what, v)
+		}
+		return uint32(v) // #nosec G115 -- an out-of-range value is refused below
+	}
+	out := gocomposefs.Entry{
+		Path:      e.Path,
+		Mode:      e.Mode,
+		UID:       u32("uid", int64(e.UID)),
+		GID:       u32("gid", int64(e.GID)),
+		Size:      e.Size,
+		Mtime:     e.Mtime,
+		MtimeNsec: u32("mtime nanoseconds", e.MtimeNsec),
+		Xattrs:    e.Xattrs,
+		Symlink:   e.Linkname,
+	}
+	if e.Mode&os.ModeDevice != 0 {
+		out.DevMajor = u32("device major", e.Devmajor)
+		out.DevMinor = u32("device minor", e.Devminor)
+	}
+	if rangeErr != nil {
+		return out, rangeErr
+	}
+	if e.Content != nil && e.Mode&os.ModeType != 0 {
+		return out, errors.New("inline content on a file that is not regular")
+	}
+	if e.Mode&os.ModeType != 0 {
+		return out, nil
+	}
+	if e.Content != nil {
+		if e.Digest != "" || e.Verity != "" {
+			return out, errors.New("regular file has both inline content and a digest")
+		}
+		if len(e.Content) > InlineContentMax {
+			return out, fmt.Errorf("inline content is %d bytes, over the %d-byte limit", len(e.Content), InlineContentMax)
+		}
+		out.Content = e.Content
+		return out, nil
+	}
+	if e.Digest == "" {
+		return out, errors.New("regular file missing Digest")
+	}
+	if e.Verity.Validate() != nil || e.Verity.Algorithm() != digest.SHA256 {
+		return out, fmt.Errorf("bad or missing fs-verity digest %q", e.Verity)
+	}
+	enc := e.Verity.Encoded()
+	verity, err := hex.DecodeString(enc)
+	if err != nil {
+		return out, fmt.Errorf("bad fs-verity digest %q", e.Verity)
+	}
+	out.Payload = enc[:2] + "/" + enc[2:]
+	out.Verity = verity
+	return out, nil
+}
+
+// dumpXattrsLen returns the length of the xattr fields of an entry's dump
+// line, as writeDumpLine writes them.
+func dumpXattrsLen(xattrs map[string]string) int {
+	n := 0
+	for k, v := range xattrs {
+		n += len(escapeXattrKey(k)) + len("=") + len(escapeDumpField(v)) + len(" ")
+	}
+	return max(n-1, 0)
 }
 
 // WriteDump serialises entries in composefs-dump(5) format to w. Entries are

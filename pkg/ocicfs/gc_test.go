@@ -12,7 +12,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,9 +42,6 @@ func gcEngine(t *testing.T, unique string) (Engine, string, octest.Layout) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	eng, err := New(registryConfig(storeRoot))
 	if err != nil {
@@ -1097,9 +1093,6 @@ func TestGCOffStoreReadsNoObjectContent(t *testing.T) {
 	if verity.Mode == verity.ModeRequired {
 		t.Skip("a build made in required mode creates no store without fs-verity")
 	}
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	storeRoot := plainStoreRoot(t)
 	eng, err := New(registryConfig(storeRoot))
 	if err != nil {
@@ -1160,9 +1153,6 @@ func TestGCOffStoreReadsNoObjectContent(t *testing.T) {
 func TestGCOffStoreReclaimsObjectWithoutViewName(t *testing.T) {
 	if verity.Mode == verity.ModeRequired {
 		t.Skip("a build made in required mode creates no store without fs-verity")
-	}
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
 	}
 	storeRoot := plainStoreRoot(t)
 	eng, err := New(registryConfig(storeRoot))

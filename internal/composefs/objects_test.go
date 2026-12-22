@@ -21,7 +21,6 @@ import (
 // names.
 func objectsFixture(t *testing.T) (string, []string) {
 	t.Helper()
-	lookPathOrSkip(t, "mkcomposefs") // WriteImage invokes it internally
 
 	shared := digest.SHA256.FromString("shared object content")
 	sharedVerity := digest.SHA256.FromString("shared verity")
@@ -30,7 +29,7 @@ func objectsFixture(t *testing.T) (string, []string) {
 	entries := []Entry{
 		{Path: "/usr", Mode: os.ModeDir | 0o755},
 		{Path: "/usr/bin", Mode: os.ModeDir | 0o755},
-		{Path: "/usr/bin/app", Mode: 0o755, Size: 100, Digest: shared, Verity: sharedVerity},
+		{Path: "/usr/bin/app", Mode: 0o755, Size: 100, Digest: shared, Verity: sharedVerity, Nlink: 2},
 		{Path: "/usr/bin/copy", Mode: 0o644, Size: 100, Digest: shared, Verity: sharedVerity},
 		{Path: "/usr/bin/other", Mode: 0o644, Size: 42, Digest: distinct, Verity: distinctVerity},
 		{Path: "/usr/bin/alias", Hardlink: "/usr/bin/app"},

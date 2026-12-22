@@ -18,7 +18,6 @@ delta pulls can fetch only missing files from zstd:chunked layers.
   works without it. A `required` build fails before writing anything if
   the store's filesystem cannot enable it. See
   [the fs-verity mode](on-disk-layout.md#the-fs-verity-mode).
-- Install `mkcomposefs` from the composefs tools and put it on `PATH`.
 - Choose a registry reference or a local OCI layout or archive. Use a
   digest-pinned reference in production. The source-specific reference
   forms are described below.

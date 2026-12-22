@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -162,9 +161,6 @@ func TestPullListRemoveE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), hostPlatform(),
 		// Over the inline threshold, so it is stored as a CAS object (FileDigest).

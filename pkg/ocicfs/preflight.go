@@ -4,7 +4,6 @@
 package ocicfs
 
 import (
-	"github.com/foundriesio/ocicfs/internal/composefs"
 	"github.com/foundriesio/ocicfs/internal/objectstore"
 	"github.com/foundriesio/ocicfs/internal/verity"
 )
@@ -17,7 +16,7 @@ import (
 const BuildVerityMode = string(verity.Mode)
 
 func (e *engine) PreflightTools() error {
-	return composefs.Preflight()
+	return nil
 }
 
 func (e *engine) PreflightStore() error {

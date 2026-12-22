@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -134,7 +133,6 @@ func TestSealPullMountE2E(t *testing.T) {
 // full registry round-trip is a no-op: the second seal returns the first sealed
 // digest as both its input and its output.
 func TestSealTwiceDeterminismE2E(t *testing.T) {
-	requireMkcomposefs(t)
 	registry := octest.NewRegistry()
 	t.Cleanup(registry.Close)
 	useRemoteDefaultTransport(t, registry.Transport())
@@ -473,7 +471,6 @@ func TestSealedIndexMultiArchPassthroughE2E(t *testing.T) {
 // TestSealDeclinesNonCanonicalE2E confirms sealing a non-canonical image
 // declines with ErrNotCanonical and writes nothing to the registry.
 func TestSealDeclinesNonCanonicalE2E(t *testing.T) {
-	requireMkcomposefs(t)
 	registry := octest.NewRegistry()
 	t.Cleanup(registry.Close)
 	useRemoteDefaultTransport(t, registry.Transport())
@@ -547,7 +544,7 @@ func TestSealedNonCanonicalPullFailsClosedE2E(t *testing.T) {
 }
 
 // sealVerityStore returns a fresh verity-capable store root, skipping when
-// fs-verity or mkcomposefs is unavailable.
+// fs-verity is unavailable.
 func sealVerityStore(t *testing.T) string {
 	t.Helper()
 	storeRoot, cleanup, err := devtest.VerityRoot()
@@ -558,16 +555,7 @@ func sealVerityStore(t *testing.T) string {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	requireMkcomposefs(t)
 	return storeRoot
-}
-
-// requireMkcomposefs skips the test unless mkcomposefs is on PATH.
-func requireMkcomposefs(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 }
 
 // buildCanonicalSealLayout writes a canonical single-layer image whose tree

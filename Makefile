@@ -14,8 +14,7 @@ PREFIX ?= /usr/local
 DESTDIR ?=
 
 # Device-footprint budget for the ocicfs binary, in bytes. The total device
-# budget is 25 MB including mkcomposefs; the size target checks the binary
-# against this slice of it.
+# budget is 25 MB; the size target checks the binary against this slice of it.
 SIZE_BUDGET ?= 20971520
 
 # Version stamping: derive from git, fall back to "dev"/"none".
@@ -90,7 +89,7 @@ fmt:
 # test-e2e runs the end-to-end suite: every verb through the image lifecycle
 # from each pull source (local layout, archives, registry), plus sealing, gc
 # and delta pull rounds. Run it inside the privileged dev container
-# (fs-verity + mkcomposefs), e.g.:
+# (fs-verity + the composefs tools the cross-checks use), e.g.:
 #   ./devshell.sh                                              # then: make test-e2e
 #   docker run --rm --privileged -v "$PWD":/work ocicfs-dev make test-e2e
 .PHONY: test-e2e

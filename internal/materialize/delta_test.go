@@ -14,7 +14,6 @@ import (
 	"log/slog"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -52,7 +51,6 @@ var (
 // for every fixture image, the image Materialize builds, or fails when it
 // does.
 func TestDeltaMatchesMaterialize(t *testing.T) {
-	requireTools(t)
 	for _, c := range []struct{ dir, ref string }{{releaseN, "n"}, {releaseN1, "n1"}} {
 		t.Run(c.ref, func(t *testing.T) {
 			assertDeltaMatches(t, c.dir, c.ref)
@@ -91,7 +89,6 @@ func assertDeltaMatches(t *testing.T, dir, ref string) {
 // exactly the coalesced extents of the files the store lacks, and builds the
 // image a whole pull builds.
 func TestDeltaFetchesOnlyMissing(t *testing.T) {
-	requireTools(t)
 	rootN, rootN1 := fixtureRoot(t, releaseN, "n"), fixtureRoot(t, releaseN1, "n1")
 	gotRoot, gotObj, gotImg := newStores(t)
 	if _, err := Delta(context.Background(), gotObj, gotImg, openLayout(t, releaseN), openLayout(t, releaseN), rootN, fixturePlatform, newSlots(2)); err != nil {
@@ -125,7 +122,6 @@ func TestDeltaFetchesOnlyMissing(t *testing.T) {
 // TestDeltaSkipsShadowedFiles asserts files a later layer removes or
 // replaces are never fetched, and a digest listed twice is fetched once.
 func TestDeltaSkipsShadowedFiles(t *testing.T) {
-	requireTools(t)
 	// Layer 0 holds f and g; layer 1 whites f out and re-adds it, re-adds g
 	// and whites it out. Only layer 1's f survives, and layer 1's g shares
 	// its digest.
@@ -144,7 +140,6 @@ func TestDeltaSkipsShadowedFiles(t *testing.T) {
 // TestDeltaFetchesDigestFromLowestLayer asserts a payload two layers list is
 // fetched from the lower one.
 func TestDeltaFetchesDigestFromLowestLayer(t *testing.T) {
-	requireTools(t)
 	// release-n's base layer stores the same bytes under etc/subsecond as
 	// hardlink-chain's only layer does under a.
 	dir, root := composeImage(t, layerOf(t, releaseN, "n", 0), layerOf(t, fixtureLayout, "hardlink-chain", 0))
@@ -177,7 +172,6 @@ func TestDeltaFetchesDigestFromLowestLayer(t *testing.T) {
 // fraction bound is read whole, before any range of its content is asked
 // for, and still builds the same image.
 func TestDeltaThresholdsFallBack(t *testing.T) {
-	requireTools(t)
 	for _, c := range []struct {
 		name string
 		set  func()
@@ -222,7 +216,6 @@ func TestDeltaThresholdsFallBack(t *testing.T) {
 // three layers, each with a stored file of its own to fetch, are held open
 // until both have been opened, which a serial read never reaches.
 func TestDeltaReadsFallbackLayersTogether(t *testing.T) {
-	requireTools(t)
 	restoreBounds(t)
 	maxDeltaFraction = 0
 	dir, root := composeImage(t, layerOf(t, releaseN, "n", 0), layerOf(t, releaseN1, "n1", 1), layerOf(t, fixtureLayout, "whiteout-same-layer", 1))
@@ -258,7 +251,6 @@ func TestDeltaReadsFallbackLayersTogether(t *testing.T) {
 // reports, and that it leaves no binding or temp; a rerun then builds the
 // image Materialize builds.
 func TestDeltaFallbackFailureStopsThePull(t *testing.T) {
-	requireTools(t)
 	restoreBounds(t)
 	// One request per file, and at most two: the one-file layer is fetched
 	// by range, the three-file layer is read whole.
@@ -319,7 +311,6 @@ func TestDeltaFallbackFailureStopsThePull(t *testing.T) {
 // cancelled, fails the pull like any other error instead of leaving the
 // layer out.
 func TestDeltaSourceCancellationIsAFailure(t *testing.T) {
-	requireTools(t)
 	root := fixtureRoot(t, fixtureLayout, "mixed")
 	layers := fixtureLayers(t, fixtureLayout, "mixed")
 	rec := newRecorder(t, fixtureLayout)
@@ -340,7 +331,6 @@ func TestDeltaSourceCancellationIsAFailure(t *testing.T) {
 // being fetched, by range or whole, returns the cancellation, joins every
 // goroutine, and leaves no binding or temp; a rerun then succeeds.
 func TestDeltaCancelledMidFetch(t *testing.T) {
-	requireTools(t)
 	for _, c := range []struct {
 		name     string
 		fraction float64
@@ -413,7 +403,6 @@ func TestDeltaCancelledMidFetch(t *testing.T) {
 // range request, or sliced sequentially when it answers a file request, with
 // no further range asked for either way.
 func TestDeltaWholeAnswer(t *testing.T) {
-	requireTools(t)
 	for _, c := range []struct {
 		name       string
 		wholeFrom  int
@@ -464,7 +453,6 @@ func TestDeltaWholeAnswer(t *testing.T) {
 // supplying a file records nothing, and a rerun into the same store builds
 // the image a whole pull builds.
 func TestDeltaInterruptedThenRerun(t *testing.T) {
-	requireTools(t)
 	restoreBounds(t)
 	coalesceGap = -1
 	root := fixtureRoot(t, releaseN1, "n1")
@@ -497,7 +485,6 @@ func TestDeltaInterruptedThenRerun(t *testing.T) {
 // succeeds with the same image when the blob is sound, and fails on the
 // layer digest when it is not.
 func TestDeltaTOCFailureFallsBack(t *testing.T) {
-	requireTools(t)
 	t.Run("oversized-ulen", func(t *testing.T) {
 		// The annotation promises a table larger than the cap, so it is
 		// refused before a byte of it is fetched; the blob is untouched.
@@ -609,7 +596,6 @@ func loggedField(t *testing.T, logs string, layer digest.Digest, field string) i
 // TestDeltaMixedImage asserts a layer without a table of contents is scanned
 // from its tar stream beside the layers fetched by range.
 func TestDeltaMixedImage(t *testing.T) {
-	requireTools(t)
 	root := fixtureRoot(t, fixtureLayout, "mixed")
 	rec := newRecorder(t, fixtureLayout)
 	gotRoot, gotObj, gotImg := newStores(t)
@@ -640,7 +626,6 @@ func TestDeltaMixedImage(t *testing.T) {
 // builds the image a whole pull builds. A layer built from its table is not
 // saved.
 func TestDeltaReusesSavedLayer(t *testing.T) {
-	requireTools(t)
 	root := fixtureRoot(t, fixtureLayout, "mixed")
 	layers := fixtureLayers(t, fixtureLayout, "mixed")
 	for _, c := range []struct {
@@ -710,7 +695,6 @@ func TestDeltaReusesSavedLayer(t *testing.T) {
 // unread; a pending inlined file is always the table's; a stored file only
 // the saved layer lists has that layer read whole, once.
 func TestDeltaSavedLayerMissingFiles(t *testing.T) {
-	requireTools(t)
 	// The files asked of the base layer span most of its blob; keep them a
 	// range request.
 	restoreBounds(t)
@@ -782,7 +766,6 @@ func TestDeltaSavedLayerMissingFiles(t *testing.T) {
 // file it names that no layer holds — removes it, and that the next delta
 // pull reads the layer and builds the image a whole pull builds.
 func TestDeltaSavedLayerFailureRemovesIt(t *testing.T) {
-	requireTools(t)
 	dir, root := composeImage(t, layerOf(t, releaseN1, "n1", 0), gzipLayer(t,
 		octest.File{Name: "opt", Dir: true},
 		octest.File{Name: "opt/own", Mode: 0o644, Body: stored("own")},
@@ -854,7 +837,6 @@ func TestDeltaSavedLayerFailureRemovesIt(t *testing.T) {
 // no saved layer above it: a delta pull decodes every saved layer before it
 // merges any.
 func TestDeltaSavedLayerMergeFailureScope(t *testing.T) {
-	requireTools(t)
 	sound := gzipLayer(t, sharedBase()...)
 	// A layer that scans cleanly and cannot be merged.
 	unmergeable := gzipLayer(t, octest.File{Name: "opt", Dir: true}, octest.File{Name: "opt/link", Link: "opt/nope"})
@@ -905,7 +887,6 @@ func TestDeltaSavedLayerMergeFailureScope(t *testing.T) {
 // merged from its saved layer by the next, which warns about the table,
 // opens no blob, and reports the layer as taken from its saved layer.
 func TestDeltaUnusableTableThenSavedLayer(t *testing.T) {
-	requireTools(t)
 	// The annotation promises a table larger than the cap, so it is refused
 	// before a byte of it is fetched; the blob is untouched.
 	dir := copyLayout(t, releaseN1)
@@ -1053,14 +1034,6 @@ func TestPlanRangesAssignment(t *testing.T) {
 	listed, unlisted := SplitUnlisted(layers, []rootfs.Payload{{Digest: d, Size: 100}, {Digest: digest.FromString("small"), Size: composefs.InlineContentMax}, {Digest: digest.FromString("big"), Size: 100}})
 	if len(listed) != 2 || len(unlisted) != 1 || unlisted[0].Digest != digest.FromString("big") {
 		t.Errorf("listed %v, unlisted %v", listed, unlisted)
-	}
-}
-
-// requireTools skips a test that needs mkcomposefs.
-func requireTools(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
 	}
 }
 

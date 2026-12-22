@@ -89,11 +89,6 @@ type PlatformResult struct {
 // integrity annotations for root directly, or for the child selected by want
 // when root is an image index.
 func Compute(ctx context.Context, src ocichain.BlobSource, root digest.Digest, want *ocispec.Platform, allowFallback bool) (Result, []Manifest, error) {
-	// Sealing builds the merged EROFS with mkcomposefs after reading every
-	// layer; check the binary up front so a missing one fails immediately.
-	if err := composefs.Preflight(); err != nil {
-		return Result{}, nil, err
-	}
 	return seal(ctx, src, root, want, allowFallback)
 }
 

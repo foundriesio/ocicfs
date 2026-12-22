@@ -543,11 +543,10 @@ type Engine interface {
 	// report describes the store as checked, with what the repair did
 	// recorded on each object and image, so Intact stays false.
 	Fsck(ctx context.Context, refs []string, opts ...FsckOption) (*FsckReport, error)
-	// PreflightTools verifies mkcomposefs, which building images into the
-	// store runs, is available on PATH. Pull performs the same check before
-	// it needs the tool; PreflightTools lets a caller that will feed builds
-	// into the store fail fast, or report the prerequisite on its own,
-	// without starting a build.
+	// PreflightTools returns nil: building images into the store needs no
+	// external tool.
+	//
+	// Deprecated: there is nothing to check.
 	PreflightTools() error
 	// PreflightStore verifies this build can write to the store: in a build
 	// made in required mode the filesystem must enable fs-verity, and an auto
