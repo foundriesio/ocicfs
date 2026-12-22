@@ -65,7 +65,6 @@ its descriptor was left alone.
 
 ## Prerequisites
 
-- `mkcomposefs` on `PATH` (from the composefs tools).
 - A digest-pinned reference the registry serves, and push access to its
   repository (with `--from-dir` the reads come from a local layout instead,
   and a `--from-dir` dry run needs no registry at all).
@@ -74,12 +73,13 @@ its descriptor was left alone.
 
 Seal resolves the pinned reference — through the index to the selected
 platform when one is given — streams the platform's verified layers through
-the same entry builder the device uses, writes the merged EROFS with
-`mkcomposefs`, and measures its fs-verity digest in userspace. Manifests are
-edited as raw JSON documents, so unknown fields on the manifest, the index,
-and their descriptors survive untouched. Resealing an already-sealed platform
-is a no-op that keeps the original bytes; a recorded annotation that disagrees
-with the recomputed digest is an error.
+the same entry builder the device uses, writes the merged EROFS (the bytes
+`mkcomposefs` writes for the same tree), and measures its fs-verity digest
+in userspace. Manifests are edited as raw JSON documents, so unknown fields
+on the manifest, the index, and their descriptors survive untouched.
+Resealing an already-sealed platform is a no-op that keeps the original
+bytes; a recorded annotation that disagrees with the recomputed digest is an
+error.
 
 ## Non-canonical images are declined
 
@@ -223,7 +223,7 @@ and against a restart over an already-stored image.
 `scripts/seal-crosscheck.sh <image-uri>` verifies the sealed digest for any
 image (current platform of an index) against three independent implementations:
 `cfsctl oci compute-id` must reproduce it bit-for-bit, the Rust `mkcomposefs`
-(`cfsctl mkcomposefs --from-file`, the drop-in for the C binary ocicfs runs)
+(`cfsctl mkcomposefs --from-file`, the drop-in for the C binary)
 must rebuild the sealed image's own dump into the identical bytes, and a fourth
 build from an `umoci` flatten through the C `mkcomposefs` must agree at least on
 the full tree (bit-for-bit when the image carries no hardlinks — see the script

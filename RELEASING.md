@@ -79,7 +79,6 @@ release page renders every newline as a line break.
 ## Compatibility
 
 - Kernel: Linux 6.6+ (EROFS, fs-verity, overlayfs data-only lowers)
-- mkcomposefs required for pull and seal (composefs >= <version>)
 - Store layout: compatible with <previous release> / migration notes
 - Tested on: <distros / devices>
 

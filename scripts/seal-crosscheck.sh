@@ -98,7 +98,7 @@ cp "$sealed_erofs" "$WORK/sealed.erofs"
 rm -rf "$WORK/cfs-repo"
 
 echo "== leg 3: cfsctl mkcomposefs --from-file =="
-# ocicfs builds its EROFS by piping a composefs dump through the C mkcomposefs.
+# ocicfs writes the bytes the C mkcomposefs writes for the image's dump.
 # composefs-rs ships its own mkcomposefs (cfsctl's multi-call entry) meant as
 # a drop-in for that binary, so the dump path must yield the same bytes under
 # either implementation. The sealed image's own dump is a faithful input: the

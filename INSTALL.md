@@ -112,14 +112,12 @@ Installation works on any Linux; *using* ocicfs needs:
   [the fs-verity mode](docs/on-disk-layout.md#the-fs-verity-mode).
   To add it on a host without it, see the
   [loopback ext4 setup](docs/mount.md#optional-add-fs-verity-with-a-loop-device).
-- **`mkcomposefs`** (from the
-  [composefs](https://github.com/composefs/composefs) project) — needed
-  only by `pull` and `seal`; all other commands work without it. The .deb
-  declares the `composefs` package as a Recommends because it is not yet
-  in the Debian-stable or Ubuntu archives; install it from your
-  distribution when available, or build it from source.
 - **Root privileges** for the verbs that mount, use loop devices, or
   enable fs-verity (`pull`, `mount`, `unmount`, `gc`).
+
+ocicfs builds its images itself and needs no composefs tools. The .deb still
+recommends the `composefs` package, for a program built with an older ocicfs
+that runs `mkcomposefs`.
 
 ## Verifying provenance (optional)
 

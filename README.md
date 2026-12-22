@@ -131,9 +131,8 @@ Not available today:
 
 ## Quick start
 
-You need Linux 6.6 or newer, root, and `mkcomposefs` from the composefs
-tools (`pull` and `seal` only). fs-verity is optional: with it, content is
-checked on every read. To make it mandatory, build with the
+You need Linux 6.6 or newer and root. fs-verity is optional: with it,
+content is checked on every read. To make it mandatory, build with the
 `ocicfs_verity_required` tag. See
 [the fs-verity mode](docs/on-disk-layout.md#the-fs-verity-mode) and
 [runtime requirements](INSTALL.md#runtime-requirements).
@@ -184,6 +183,7 @@ by the repository's tests.
 - **Understand the design:** [why ocicfs exists](docs/why.md),
   [ADR 0001: architecture](docs/adr/0001-high-level-architecture.md),
   [ADR 0002: image identity](docs/adr/0002-image-identity.md),
+  [ADR 0003: image writer](docs/adr/0003-image-writer.md),
   [on-disk store layout](docs/on-disk-layout.md),
   [hands-on storage walkthrough](docs/storage-walkthrough.md).
 
@@ -214,8 +214,8 @@ Where each target runs:
 |---|---|---|
 | `make`, `build`, `size`, `clean` | yes | yes |
 | `install` | yes, as root or with a writable `PREFIX` or `DESTDIR` | yes |
-| `check`, `test`, `vet`, `lint`, `fmt` | yes, with Go and golangci-lint installed; tests that need root, fs-verity or mkcomposefs skip themselves | yes, full coverage as in CI |
-| `test-e2e` | no: needs a privileged environment with fs-verity and mkcomposefs | yes |
+| `check`, `test`, `vet`, `lint`, `fmt` | yes, with Go and golangci-lint installed; tests that need root, fs-verity or the composefs tools skip themselves | yes, full coverage as in CI |
+| `test-e2e` | no: needs a privileged environment with fs-verity and the composefs tools | yes |
 | `deb`, `deb-lint`, `deb-test` | yes, with Docker: they build in their own container | not needed |
 
 ## Contributing
