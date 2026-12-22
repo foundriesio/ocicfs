@@ -6,4 +6,10 @@ file). It includes software developed at Qualcomm Technologies, Inc.
 
 This project's design draws on the composefs, EROFS, fs-verity, and OCI
 projects. Those upstream works remain under their own licenses and are not
-redistributed here.
+redistributed here, with the exception below.
+
+pkg/gocomposefs writes the image layout of libcomposefs 1.0.8
+(https://github.com/composefs/composefs), Copyright (C) 2023 Alexander
+Larsson, used here under the Apache License 2.0, one of the licences
+it is offered under. Its EROFS on-disk definitions follow those of
+go-erofs (https://github.com/erofs/go-erofs), licensed Apache-2.0.

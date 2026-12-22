@@ -10,6 +10,9 @@ maintainer's job is choosing the version, writing the summary, and tagging.
   CLI commands and flags, JSON output, the on-disk store layout, image
   annotations — may still change in minor releases; every such change must
   be called out in the release notes.
+- `pkg/gocomposefs` is provisional and outside that surface: it will move
+  to a module of its own, and a minor release may change or remove it. Say
+  so in the release notes of the release that does.
 - Release candidates are `vX.Y.Z-rc.N` and publish GitHub **pre-releases**
   (Debian version `X.Y.Z~rc.N`, sorting before the final). The first
   release of a series should go through at least one rc: the rc run
