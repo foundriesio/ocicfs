@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
@@ -256,9 +255,6 @@ func TestRunInspectLayersFromDirE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	lay, err := octest.BuildImage(t.TempDir(), octest.ImageSpec{
 		Platform: ocispec.Platform{OS: runtime.GOOS, Architecture: runtime.GOARCH},

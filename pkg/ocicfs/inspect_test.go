@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -69,9 +68,6 @@ func TestInspectAfterPullE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), hostPlatform(),
 		octest.File{Name: "etc/config.txt", Mode: 0o644, Body: "hello from ocicfs\n"},

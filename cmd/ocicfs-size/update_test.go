@@ -11,7 +11,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -486,9 +485,6 @@ func TestWireMetadataReads(t *testing.T) {
 	if runtime.GOARCH != "amd64" {
 		t.Skip("the layouts are linux/amd64")
 	}
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	a, b, c, d := baseLayers(t)
 	dir := t.TempDir()
 	m := writeLayout(t, dir, testImage{layers: [][]byte{a, b, c}}, testImage{layers: [][]byte{a, d}}, testImage{layers: [][]byte{b, d}})
@@ -737,9 +733,6 @@ func sizeUpdateCached(t testing.TB, open opener, args ...string) *Report {
 func TestDeltaMatchesPull(t *testing.T) {
 	if runtime.GOARCH != "amd64" {
 		t.Skip("the layouts are linux/amd64")
-	}
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
 	}
 	for _, c := range []struct{ name, from, to string }{
 		{"release pair", releaseN, releaseN1},

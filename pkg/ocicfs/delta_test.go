@@ -67,9 +67,7 @@ func TestPullDeltaRequiresRangeSource(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	// The source is refused before the image tools are looked up, so the
-	// error names the source even where mkcomposefs is absent.
-	t.Setenv("PATH", t.TempDir())
+	// The source is refused before anything is built.
 	_, err = eng.Pull(context.Background(), deltaFixtureRef(t, deltaReleaseN), WithBlobSource(layoutBlobs(t, deltaReleaseN)), WithDelta())
 	if !errors.Is(err, ErrNoRangeSource) {
 		t.Fatalf("Pull error = %v, want ErrNoRangeSource", err)

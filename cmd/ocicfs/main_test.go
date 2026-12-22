@@ -12,7 +12,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -252,9 +251,6 @@ func TestRunPullFromDirE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	platform := ocispec.Platform{OS: runtime.GOOS, Architecture: runtime.GOARCH}
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), platform,
@@ -309,9 +305,6 @@ func TestRunFsck(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	platform := ocispec.Platform{OS: runtime.GOOS, Architecture: runtime.GOARCH}
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), platform,
 		octest.File{Name: "etc/config.txt", Mode: 0o644, Body: "hello from ocicfs\n"},
@@ -395,9 +388,6 @@ func TestRunFsckFixFromTarE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	platform := ocispec.Platform{OS: runtime.GOOS, Architecture: runtime.GOARCH}
 	body := "a file body comfortably longer than the sixty-four byte inline threshold of composefs\n"
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), platform, octest.File{Name: "etc/config.txt", Mode: 0o644, Body: body})
@@ -634,9 +624,6 @@ func TestRunPullFromTarE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	platform := ocispec.Platform{OS: runtime.GOOS, Architecture: runtime.GOARCH}
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), platform,
@@ -735,9 +722,6 @@ func TestRunPullFromTarDeltaE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	fixtures := filepath.Join("..", "..", "internal", "zstdchunked", "testdata")
 	base := filepath.Join(fixtures, "release-n")
@@ -845,9 +829,6 @@ func TestRunPullFromTarMultiArchE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	hostPlatform := ocispec.Platform{OS: runtime.GOOS, Architecture: runtime.GOARCH}
 	foreignPlatform := ocispec.Platform{OS: "linux", Architecture: "arm64"}

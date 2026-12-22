@@ -117,10 +117,6 @@ func TestConformanceCrossToolEqualityE2E(t *testing.T) {
 // must record canonical=false so sealing later declines it. Needs the privileged
 // dev container (fs-verity); skips otherwise.
 func TestConformanceFallbackDeterminismE2E(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
-
 	for _, tc := range []struct {
 		name  string
 		files []octest.File

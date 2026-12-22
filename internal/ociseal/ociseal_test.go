@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -218,7 +217,6 @@ func TestAnnotateManifestRejectsMismatch(t *testing.T) {
 }
 
 func TestComputeBareManifest(t *testing.T) {
-	requireMkcomposefs(t)
 	platform := ocispec.Platform{OS: "linux", Architecture: "amd64"}
 	layout := octest.BuildIndexImage(t, platform, "value")
 	src := openLayout(t, layout.Dir)
@@ -244,7 +242,6 @@ func TestComputeBareManifest(t *testing.T) {
 }
 
 func TestComputeGoldenDigest(t *testing.T) {
-	requireMkcomposefs(t)
 	platform := ocispec.Platform{OS: "linux", Architecture: "amd64"}
 	layout, err := octest.BuildSingleLayerGzip(t.TempDir(), platform,
 		octest.File{Name: "usr", Dir: true},
@@ -266,7 +263,6 @@ func TestComputeGoldenDigest(t *testing.T) {
 }
 
 func TestComputeIndexReturnsChildThenRoot(t *testing.T) {
-	requireMkcomposefs(t)
 	amd64 := ocispec.Platform{OS: "linux", Architecture: "amd64"}
 	arm64 := ocispec.Platform{OS: "linux", Architecture: "arm64", Variant: "v8"}
 	layout, err := octest.BuildImage(t.TempDir(),
@@ -301,7 +297,6 @@ func TestComputeIndexReturnsChildThenRoot(t *testing.T) {
 }
 
 func TestComputeUnchangedRootPreservesBytes(t *testing.T) {
-	requireMkcomposefs(t)
 	platform := ocispec.Platform{OS: "linux", Architecture: "amd64"}
 	layout, err := octest.BuildSingleLayerGzip(t.TempDir(), platform, canonicalFiles("value")...)
 	if err != nil {
@@ -370,7 +365,6 @@ func TestComputeUnchangedRootPreservesBytes(t *testing.T) {
 }
 
 func TestComputeDeclinesNonCanonical(t *testing.T) {
-	requireMkcomposefs(t)
 	platform := ocispec.Platform{OS: "linux", Architecture: "amd64"}
 	layout := octest.NonCanonicalLayout(t, platform)
 	src := openLayout(t, layout.Dir)
@@ -424,13 +418,6 @@ func (s *overlaySource) Open(ctx context.Context, desc ocispec.Descriptor) (io.R
 		return io.NopCloser(bytes.NewReader(raw)), nil
 	}
 	return s.BlobSource.Open(ctx, desc)
-}
-
-func requireMkcomposefs(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skipf("mkcomposefs unavailable: %v", err)
-	}
 }
 
 func openLayout(t *testing.T, dir string) ocichain.BlobSource {

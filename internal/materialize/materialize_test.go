@@ -13,7 +13,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -50,9 +49,6 @@ func canonicalLayerFiles(body string) []octest.File {
 }
 
 func TestMaterializeMatchesDirectoryAndMemorySources(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), ocispec.Platform{OS: "linux", Architecture: "amd64"},
 		// Over the inline threshold, so it is stored as a CAS object (FileDigest).
 		octest.File{Name: "etc/config.txt", Mode: 0o644, Body: "hello from ocicfs - a config payload larger than the sixty-four byte inline limit\n"},
@@ -99,9 +95,6 @@ func TestMaterializeMatchesDirectoryAndMemorySources(t *testing.T) {
 func TestMaterializeStoreModesMatchOnDisk(t *testing.T) {
 	if verity.Mode != verity.ModeAuto {
 		t.Skip("needs an auto build, which takes both modes from the filesystem")
-	}
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
 	}
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), ocispec.Platform{OS: "linux", Architecture: "amd64"},
 		octest.File{Name: "etc/config.txt", Mode: 0o644, Body: "hello from ocicfs - a config payload larger than the sixty-four byte inline limit\n"},
@@ -192,9 +185,6 @@ func treeContents(t *testing.T, root string) map[string]string {
 // (explicit parents, /usr a directory) and false for a divergent one (implicit
 // parents, no /usr).
 func TestMaterializePersistsCanonicalFlag(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	// Over the inline threshold so the file is a real CAS object.
 	body := "a config payload larger than the sixty-four byte inline limit so it becomes an object\n"
 	platform := ocispec.Platform{OS: "linux", Architecture: "amd64"}
@@ -373,9 +363,6 @@ func assertFileBytesEqual(t *testing.T, leftPath, rightPath string) {
 // no image binding is written, so nothing references whatever objects were
 // already stored.
 func TestMaterializeCorruptLayerWritesNoBinding(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), ocispec.Platform{OS: "linux", Architecture: "amd64"},
 		octest.File{Name: "etc/config.txt", Mode: 0o644, Body: "hello from ocicfs\n"},
 	)
@@ -404,9 +391,6 @@ func TestMaterializeCorruptLayerWritesNoBinding(t *testing.T) {
 // annotation that disagrees with the measured content aborts the pull before
 // any binding is written.
 func TestMaterializeRejectsTamperedSealingAnnotations(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	tampered := strings.Repeat("0", 64)
 	tests := []struct {
 		name        string
@@ -447,9 +431,6 @@ func TestMaterializeRejectsTamperedSealingAnnotations(t *testing.T) {
 // closed, while the same image with no such annotation is a valid unsealed
 // pull.
 func TestMaterializeNonCanonicalSealingPolicy(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	body := "a payload larger than the sixty-four byte inline limit so it becomes an object\n"
 	platform := ocispec.Platform{OS: "linux", Architecture: "amd64"}
 
@@ -535,9 +516,6 @@ func (l *openLog) Opened() []int {
 // TestBuildMatchesMaterialize asserts Begin, one Ingest per layer, and Finish
 // produce the same binding, image object, and result as Materialize.
 func TestBuildMatchesMaterialize(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	lay := octest.ThreeLayerImage(t, ocispec.Platform{OS: "linux", Architecture: "amd64"})
 	src := readLayoutBlobs(t, lay.Dir)
 
@@ -1025,9 +1003,6 @@ func TestBuildCloseInterruptsIngest(t *testing.T) {
 // TestBuildCloseBeforeFinishTail asserts a Finish whose layers were all
 // merged before Close ran returns ErrClosed and writes no binding.
 func TestBuildCloseBeforeFinishTail(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	lay := octest.ThreeLayerImage(t, ocispec.Platform{OS: "linux", Architecture: "amd64"})
 	root, obj, img := newStores(t)
 	b, err := Begin(context.Background(), obj, img, readLayoutBlobs(t, lay.Dir), lay.Root, lay.Platform, newSlots(2))
@@ -1055,9 +1030,6 @@ func TestBuildCloseBeforeFinishTail(t *testing.T) {
 // already recorded the binding when Close returned, or Finish ends with
 // ErrClosed and no binding.
 func TestBuildCloseWaitsForFinishTail(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	lay := octest.ThreeLayerImage(t, ocispec.Platform{OS: "linux", Architecture: "amd64"})
 	forEachCap(t, func(t *testing.T, slots chan struct{}) {
 		root, obj, img := newStores(t)
@@ -1440,7 +1412,6 @@ func assertSaved(t *testing.T, img *imagestore.Store, want bool, blobs ...digest
 // image a pull into an empty store builds. A pull that finds no saved layer
 // reuses none.
 func TestSavedLayerReused(t *testing.T) {
-	requireTools(t)
 	layA := buildLayers(t, sharedBase(), releaseLayer("a", true))
 	layB := buildLayers(t, sharedBase(), releaseLayer("b", true))
 	base := layA.Layers[0]
@@ -1498,7 +1469,6 @@ func TestSavedLayerReused(t *testing.T) {
 // removing such a file, the image needs it, and the layer is read whole,
 // once.
 func TestSavedLayerShadowedFiles(t *testing.T) {
-	requireTools(t)
 	layA := buildLayers(t, sharedBase(), releaseLayer("a", true))
 	base := layA.Layers[0]
 	for _, c := range []struct {
@@ -1540,7 +1510,6 @@ func TestSavedLayerShadowedFiles(t *testing.T) {
 // saved layer and lost the objects — is read whole, once, and the image built
 // is the one built before.
 func TestSavedLayerMissingObjects(t *testing.T) {
-	requireTools(t)
 	lay := buildLayers(t, sharedBase(), releaseLayer("a", true))
 	for _, c := range []struct {
 		name    string
@@ -1573,7 +1542,6 @@ func TestSavedLayerMissingObjects(t *testing.T) {
 // listing one the store lacks is read although the image does not keep the
 // file.
 func TestSavedLayerRunFile(t *testing.T) {
-	requireTools(t)
 	lay := buildLayers(t, append(sharedBase(),
 		octest.File{Name: "run", Dir: true},
 		octest.File{Name: "run/state", Mode: 0o644, Body: stored("run state")},
@@ -1596,7 +1564,6 @@ func TestSavedLayerRunFile(t *testing.T) {
 // same blob sits at two positions of the manifest, and a third layer lists
 // the same file under another name.
 func TestSavedLayerSuppliedOnce(t *testing.T) {
-	requireTools(t)
 	twice := sharedBase()
 	other := []octest.File{{Name: "usr/bin/copy", Mode: 0o755, Body: stored("app")}}
 	lay := buildLayers(t, twice, other, twice)
@@ -1631,7 +1598,6 @@ func TestSavedLayerSuppliedOnce(t *testing.T) {
 // or blob size, is of an unknown version, or is damaged, is ignored: the
 // layer is read as if none were saved, and the scan saves it anew.
 func TestSavedLayerUnusable(t *testing.T) {
-	requireTools(t)
 	layA := buildLayers(t, sharedBase(), releaseLayer("a", true))
 	layB := buildLayers(t, sharedBase(), releaseLayer("b", true))
 	base, baseSize, diffID := layA.Layers[0], layerSize(t, layA, 0), layA.DiffIDs[0]
@@ -1701,7 +1667,6 @@ func TestSavedLayerUnusable(t *testing.T) {
 // naming that blob with another size or diff_id is rejected as a pull into an
 // empty store rejects it, by reading the layer.
 func TestSavedLayerIdentity(t *testing.T) {
-	requireTools(t)
 	for name, edit := range map[string]func(m *ocispec.Manifest, c *ocispec.Image){
 		"another diff_id":   func(_ *ocispec.Manifest, c *ocispec.Image) { c.RootFS.DiffIDs[0] = digest.FromString("another layer") },
 		"another blob size": func(m *ocispec.Manifest, _ *ocispec.Image) { m.Layers[0].Size++ },
@@ -1736,7 +1701,6 @@ func TestSavedLayerIdentity(t *testing.T) {
 // saved layers it reused and no other, and that the next pull, reading those
 // layers from the source, builds the sealed image.
 func TestSavedLayerSealFailure(t *testing.T) {
-	requireTools(t)
 	layA := buildLayers(t, sharedBase(), releaseLayer("a", true))
 	layB := buildLayers(t, sharedBase(), releaseLayer("b", true))
 	base := layA.Layers[0]
@@ -1802,7 +1766,6 @@ func TestSavedLayerSealFailure(t *testing.T) {
 // merge fail, one names a file no layer holds, which fails only after the
 // authentic layer was read for it, and one cannot be built into an image.
 func TestSavedLayerFailureRemovesIt(t *testing.T) {
-	requireTools(t)
 	layA := buildLayers(t, sharedBase(), releaseLayer("a", true))
 	layB := buildLayers(t, sharedBase(), releaseLayer("b", true))
 	base := layA.Layers[0]
@@ -1923,7 +1886,6 @@ func TestSavedLayerFailureRemovesIt(t *testing.T) {
 // decoded ahead of it: that one was never merged, so it cannot be at fault,
 // and an image that keeps failing must not keep evicting it.
 func TestSavedLayerMergeFailureScope(t *testing.T) {
-	requireTools(t)
 	// A layer that scans cleanly and cannot be merged.
 	unmergeable := []octest.File{{Name: "opt", Dir: true}, {Name: "opt/link", Link: "opt/nope"}}
 	seed := buildLayers(t, sharedBase())
@@ -1997,7 +1959,6 @@ func TestSavedLayerMergeFailureScope(t *testing.T) {
 // the source, for a file its saved layer left to fetch, removes no saved
 // layer: nothing suggests one of them is at fault.
 func TestSavedLayerSourceFailureKeepsIt(t *testing.T) {
-	requireTools(t)
 	lay := buildLayers(t, sharedBase(), releaseLayer("a", true))
 	root, obj, img := newStores(t)
 	pullLayout(t, obj, img, lay, lay.Root)
@@ -2021,7 +1982,6 @@ func TestSavedLayerSourceFailureKeepsIt(t *testing.T) {
 // TestSavedLayerNotSavedOnFailure asserts a layer that fails verification is
 // not saved, and that a layer that cannot be saved does not fail the pull.
 func TestSavedLayerNotSavedOnFailure(t *testing.T) {
-	requireTools(t)
 	t.Run("corrupt layer", func(t *testing.T) {
 		lay := buildLayers(t, sharedBase(), releaseLayer("a", true))
 		blobs := readLayoutBlobs(t, lay.Dir)
@@ -2060,7 +2020,6 @@ func TestSavedLayerNotSavedOnFailure(t *testing.T) {
 // succeeds. Close does not: it waits for the read and for the image and its
 // binding to be written.
 func TestSavedLayerFallbackInterrupted(t *testing.T) {
-	requireTools(t)
 	lay := buildLayers(t, sharedBase(), releaseLayer("a", true))
 	base := lay.Layers[0]
 

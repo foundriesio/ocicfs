@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os/exec"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -29,9 +28,6 @@ import (
 )
 
 func TestSealRegistryAndReseal(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skipf("mkcomposefs unavailable: %v", err)
-	}
 	registry := octest.NewRegistry()
 	t.Cleanup(registry.Close)
 	oldTransport := remote.DefaultTransport
@@ -129,9 +125,6 @@ func TestSealRegistryAndReseal(t *testing.T) {
 // with no network access at all, and the push run computes the same sealed
 // digest while touching no registry blob endpoint — only manifests move.
 func TestSealFromDir(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skipf("mkcomposefs unavailable: %v", err)
-	}
 	platform := ocispec.Platform{OS: "linux", Architecture: "amd64"}
 	layout, err := octest.BuildSingleLayerGzip(t.TempDir(), platform,
 		octest.File{Name: "usr", Dir: true},
@@ -211,9 +204,6 @@ func (c *blobCounter) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func TestSealIndexPreservesUnknownFieldsAndAttestation(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skipf("mkcomposefs unavailable: %v", err)
-	}
 	registry := octest.NewRegistry()
 	t.Cleanup(registry.Close)
 	oldTransport := remote.DefaultTransport
@@ -363,9 +353,6 @@ func TestSealIndexPreservesUnknownFieldsAndAttestation(t *testing.T) {
 // annotation is refused even with the permission, since pull rejects that
 // combination and sealing must not launder it.
 func TestSealFallbackAllowed(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skipf("mkcomposefs unavailable: %v", err)
-	}
 	registry := octest.NewRegistry()
 	t.Cleanup(registry.Close)
 	oldTransport := remote.DefaultTransport
@@ -417,9 +404,6 @@ func TestSealFallbackAllowed(t *testing.T) {
 }
 
 func TestSealFallbackRefusesStandardAnnotation(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skipf("mkcomposefs unavailable: %v", err)
-	}
 	registry := octest.NewRegistry()
 	t.Cleanup(registry.Close)
 	oldTransport := remote.DefaultTransport
@@ -451,9 +435,6 @@ func TestSealFallbackRefusesStandardAnnotation(t *testing.T) {
 }
 
 func TestSealMixedIndexDeclinesAndPushesNothing(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skipf("mkcomposefs unavailable: %v", err)
-	}
 	registry := octest.NewRegistry()
 	t.Cleanup(registry.Close)
 	counter := &putCounter{inner: registry.Transport()}
@@ -587,9 +568,6 @@ func TestSealDirectAttestationDeclines(t *testing.T) {
 }
 
 func TestSealTouchesOnlySelectedChild(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skipf("mkcomposefs unavailable: %v", err)
-	}
 	registry := octest.NewRegistry()
 	t.Cleanup(registry.Close)
 	oldTransport := remote.DefaultTransport

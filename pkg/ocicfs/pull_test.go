@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -209,9 +208,6 @@ func TestPullInspectRemoveDifferentAliasE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	reg := octest.NewRegistry()
 	t.Cleanup(reg.Close)
@@ -341,9 +337,6 @@ func TestPullFromDirE2E(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), hostPlatform(),
 		// Over the inline threshold, so it is stored as a CAS object (FileDigest).
@@ -435,9 +428,6 @@ func TestPullRegistryE2ESkipsExistingImage(t *testing.T) {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 
 	reg := octest.NewRegistry()
 	t.Cleanup(reg.Close)
@@ -703,7 +693,7 @@ func layoutBlobs(t *testing.T, dir string) *memBlobSource {
 }
 
 // verityStoreRoot returns a fresh verity-capable store root, skipping the test
-// when the privileged dev container's filesystem or mkcomposefs is missing.
+// when the privileged dev container's filesystem is missing.
 func verityStoreRoot(t *testing.T) string {
 	t.Helper()
 	storeRoot, cleanup, err := devtest.VerityRoot()
@@ -714,9 +704,6 @@ func verityStoreRoot(t *testing.T) string {
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	return storeRoot
 }
 
@@ -1075,9 +1062,6 @@ func pullForSealingTest(t *testing.T, lay octest.Layout) (*objectstore.Store, *i
 		t.Fatalf("VerityRoot: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	eng, err := New(Config{Root: storeRoot})
 	if err != nil {
 		t.Fatalf("New: %v", err)

@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -117,9 +116,6 @@ func TestSavedLayerRoundTripsFixtureLayers(t *testing.T) {
 // themselves build: the same descriptor, fs-verity digest, size and canonical
 // flag, with no payload left to supply.
 func TestSavedLayerBuildsTheSameImage(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	ctx := context.Background()
 	for name, layers := range savedFixtures(t) {
 		t.Run(name, func(t *testing.T) {

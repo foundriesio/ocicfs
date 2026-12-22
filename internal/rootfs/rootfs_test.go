@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -492,9 +491,6 @@ func TestBuildEntriesHardlinkToInlinedFile(t *testing.T) {
 	if got := byPath["/cfg2"]; got.Hardlink != "/cfg" {
 		t.Fatalf("/cfg2 = %#v, want a hardlink entry to /cfg", got)
 	}
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		return
-	}
 	out := filepath.Join(t.TempDir(), "image.cfs")
 	if err := composefs.WriteImage(context.Background(), out, entries); err != nil {
 		t.Fatalf("WriteImage on a hardlink-to-inline image: %v", err)
@@ -955,9 +951,6 @@ func TestTransformDumpGoldenRootAndRun(t *testing.T) {
 }
 
 func TestBuild(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	store := newVerityStore(t)
 	layer := tarBytes(t, tarEntry{name: "hello", typ: tar.TypeReg, mode: 0o644, body: "world"})
 	img, err := Assemble(context.Background(), store, openTestLayers(t, layer), []digest.Digest{digest.FromBytes(layer)})
@@ -994,9 +987,6 @@ func scanMerge(ctx context.Context, b *Builder, layer io.Reader, diffID digest.D
 // previous call's context is canceled before the next call: nothing a Scan
 // starts outlives it, so a dead context cannot reach into a later layer.
 func TestBuilderFreshContextPerScan(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	layers, diffIDs := writerFixture(t)
 	want, err := Assemble(context.Background(), newVerityStore(t), openTestLayers(t, layers...), diffIDs)
 	skipIfNoVerity(t, err)
@@ -1401,9 +1391,6 @@ func TestBuildEntriesWriterMatchesSynchronousBuild(t *testing.T) {
 // Sealed and no later WriteObject observes the failure: the error can reach
 // Assemble only through the writer's Close on the success path.
 func TestAssembleWriterErrorSurfacesByName(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	store := newVerityStore(t)
 	content := []byte(large("authentic"))
 	seedTamperedObject(t, store, content)
@@ -1495,9 +1482,6 @@ func (h *holdEOFUntilSealed) Read(p []byte) (int, error) {
 // worker has already failed on a tampered collision the walk never observed,
 // Assemble reports both errors rather than dropping the worker's.
 func TestAssembleReportsWorkerErrorWithLayerError(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	store := newVerityStore(t)
 	content := []byte(large("authentic"))
 	seedTamperedObject(t, store, content)
@@ -1536,9 +1520,6 @@ func TestAssembleReportsWorkerErrorWithLayerError(t *testing.T) {
 // failure. (That queued jobs are discarded rather than sealed is pinned
 // deterministically by objectstore's TestWriterCancelDiscardsQueue.)
 func TestAssembleLayerErrorDiscardsQueue(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	store := newVerityStore(t)
 	if _, sealed, err := store.WriteObject(context.Background(), strings.NewReader("probe")); err != nil {
 		skipIfNoVerity(t, err)
@@ -1635,7 +1616,6 @@ func scanMergeFixtures(t *testing.T) map[string][][]byte {
 // the scanned layers in order yields exactly what scanning and merging each
 // layer in turn yields: the same entries, canonical flag, and composefs image.
 func TestScanAheadMatchesSequential(t *testing.T) {
-	_, mkcomposefsErr := exec.LookPath("mkcomposefs")
 	for name, layers := range scanMergeFixtures(t) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -1683,9 +1663,6 @@ func TestScanAheadMatchesSequential(t *testing.T) {
 			}
 			if gotCanonical != wantCanonical {
 				t.Fatalf("scan-ahead canonical = %t, sequential = %t", gotCanonical, wantCanonical)
-			}
-			if mkcomposefsErr != nil {
-				return
 			}
 			wantImg, err := storeImage(ctx, seqStore, want, wantCanonical)
 			if err != nil {

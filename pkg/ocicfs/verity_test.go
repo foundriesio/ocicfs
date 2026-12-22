@@ -6,7 +6,6 @@ package ocicfs
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -74,9 +73,6 @@ func skipPlainObjects(t *testing.T) {
 // pullModeLayout pulls a one-file image from a layout into eng.
 func pullModeLayout(t *testing.T, eng Engine, body string) (octest.Layout, error) {
 	t.Helper()
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	lay, err := octest.BuildSingleLayerGzip(t.TempDir(), hostPlatform(),
 		octest.File{Name: "etc/file.txt", Mode: 0o644, Body: body},
 	)
