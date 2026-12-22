@@ -200,9 +200,6 @@ func composefsCases() map[string][]composefs.Entry {
 }
 
 func TestComposefsImageSizeMatchesMkcomposefs(t *testing.T) {
-	if err := composefs.Preflight(); err != nil {
-		t.Skip(err)
-	}
 	for name, entries := range composefsCases() {
 		t.Run(name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "image.cfs")
@@ -218,7 +215,7 @@ func TestComposefsImageSizeMatchesMkcomposefs(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got != st.Size() {
-				t.Errorf("estimated %d, mkcomposefs wrote %d", got, st.Size())
+				t.Errorf("estimated %d, WriteImage wrote %d", got, st.Size())
 			}
 		})
 	}
@@ -257,8 +254,8 @@ func headerOnlyTarOf(t testing.TB, entries []tent, sizes []int64) []byte {
 }
 
 func TestComposefsInlineAboveDefaultMatchesMkcomposefs(t *testing.T) {
-	if err := composefs.Preflight(); err != nil {
-		t.Skip(err)
+	if _, err := exec.LookPath("mkcomposefs"); err != nil {
+		t.Skip("mkcomposefs not found in PATH")
 	}
 	// ocicfs never inlines more than 64 bytes, so the dump is written here:
 	// a root and one inline file per size.

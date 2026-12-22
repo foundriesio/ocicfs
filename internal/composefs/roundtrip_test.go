@@ -125,13 +125,12 @@ func TestWriteImageNoInlineMatchesUpstream(t *testing.T) {
 }
 
 // TestWriteImageInlineContentRoundTrip proves an inlined regular file survives a
-// build-and-dump cycle: WriteImage runs mkcomposefs on a dump carrying inline
-// CONTENT, and composefs-info dumps the resulting image back with the same bytes in
+// build-and-dump cycle: WriteImage builds an image carrying inline content,
+// and composefs-info dumps the resulting image back with the same bytes in
 // the CONTENT column (payload and digest empty). The content mixes bytes that must
 // be escaped — space, newline, tab, backslash — so the escape round-trip is
-// exercised too. Needs mkcomposefs and composefs-info on PATH.
+// exercised too. Needs composefs-info on PATH.
 func TestWriteImageInlineContentRoundTrip(t *testing.T) {
-	lookPathOrSkip(t, "mkcomposefs") // WriteImage invokes it internally
 	cfsInfo := lookPathOrSkip(t, "composefs-info")
 
 	const payload = "k=v x\n\t\\end"
@@ -409,6 +408,9 @@ func lookPathOrSkip(t *testing.T, bin string) string {
 	t.Helper()
 	p, err := exec.LookPath(bin)
 	if err != nil {
+		if os.Getenv("OCICFS_TEST_REQUIRE_TOOLS") != "" {
+			t.Fatalf("%s not found in PATH, and OCICFS_TEST_REQUIRE_TOOLS is set", bin)
+		}
 		t.Skipf("%s not found in PATH", bin)
 	}
 	return p
@@ -449,14 +451,13 @@ func mustRead(t *testing.T, path string) []byte {
 	return b
 }
 
-// TestWriteImageMatchesRustMkcomposefs proves the dump WriteImage feeds to the C
-// mkcomposefs yields the same EROFS bytes under composefs-rs's mkcomposefs
-// (cfsctl's multi-call entry, the drop-in for the C binary). The fixture spans
+// TestWriteImageMatchesRustMkcomposefs proves WriteImage yields the same EROFS
+// bytes as composefs-rs's mkcomposefs (cfsctl's multi-call entry, the drop-in
+// for the C binary) fed the dump WriteDump emits. The fixture spans
 // every column WriteDump emits: directories with xattrs and non-zero mtime, a
 // by-digest regular file, an inlined one, a symlink, a hardlink with its name
-// count, a device node, and a fifo. Needs mkcomposefs and cfsctl on PATH.
+// count, a device node, and a fifo. Needs cfsctl on PATH.
 func TestWriteImageMatchesRustMkcomposefs(t *testing.T) {
-	lookPathOrSkip(t, "mkcomposefs") // WriteImage invokes it internally
 	cfsctl := lookPathOrSkip(t, "cfsctl")
 
 	entries := []Entry{

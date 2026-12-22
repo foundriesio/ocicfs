@@ -8,7 +8,6 @@ import (
 	"context"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -242,13 +241,10 @@ func TestWriteDumpRejectsRegularFileWithNeither(t *testing.T) {
 }
 
 func TestWriteImage(t *testing.T) {
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	out := filepath.Join(t.TempDir(), "image.cfs")
 	entries := []Entry{
 		{Path: "/dir", Mode: os.ModeDir | 0o755},
-		{Path: "/dir/hello", Mode: 0o644, Size: 11, Digest: d('a'), Verity: d('b')},
+		{Path: "/dir/hello", Mode: 0o644, Size: 11, Digest: d('a'), Verity: d('b'), Nlink: 2},
 		{Path: "/dir/hello2", Hardlink: "/dir/hello"},
 	}
 	if err := WriteImage(context.Background(), out, entries); err != nil {
@@ -260,23 +256,5 @@ func TestWriteImage(t *testing.T) {
 	}
 	if fi.Size() == 0 {
 		t.Fatal("composefs image is empty")
-	}
-}
-
-func TestPreflight(t *testing.T) {
-	empty := t.TempDir()
-	t.Setenv("PATH", empty)
-	if err := Preflight(); err == nil {
-		t.Fatal("Preflight() = nil with empty PATH, want error")
-	} else if !strings.Contains(err.Error(), "mkcomposefs") {
-		t.Fatalf("Preflight() error %q does not name mkcomposefs", err)
-	}
-
-	fake := filepath.Join(empty, "mkcomposefs")
-	if err := os.WriteFile(fake, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := Preflight(); err != nil {
-		t.Fatalf("Preflight() = %v with mkcomposefs on PATH, want nil", err)
 	}
 }

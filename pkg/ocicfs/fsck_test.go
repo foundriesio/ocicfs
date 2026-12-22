@@ -9,7 +9,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -28,9 +27,6 @@ import (
 // skipping a mode the build or the environment does not provide.
 func fsckModes(t *testing.T, fn func(t *testing.T, eng Engine, storeRoot string)) {
 	t.Helper()
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
-	}
 	run := func(t *testing.T, storeRoot string) {
 		eng, err := New(registryConfig(storeRoot))
 		if err != nil {
@@ -204,9 +200,6 @@ func TestFsckDamagedSharedObject(t *testing.T) {
 func TestFsckChangedBytes(t *testing.T) {
 	if verity.Mode == verity.ModeRequired {
 		t.Skip("a build made in required mode creates no store without fs-verity")
-	}
-	if _, err := exec.LookPath("mkcomposefs"); err != nil {
-		t.Skip("mkcomposefs not found in PATH")
 	}
 	storeRoot := plainStoreRoot(t)
 	eng, err := New(registryConfig(storeRoot))
@@ -1314,14 +1307,6 @@ func TestFsckFixChangesNothingOnError(t *testing.T) {
 			t.Fatalf("canceled repair = %v", err)
 		}
 		unchanged("cancellation", report, err)
-
-		// No mkcomposefs: the images could not be rebuilt afterwards.
-		t.Setenv("PATH", t.TempDir())
-		report, err = eng.Fsck(context.Background(), nil, WithFix())
-		if err == nil || !strings.Contains(err.Error(), "mkcomposefs") {
-			t.Fatalf("repair without mkcomposefs = %v", err)
-		}
-		unchanged("no mkcomposefs", report, err)
 	})
 }
 

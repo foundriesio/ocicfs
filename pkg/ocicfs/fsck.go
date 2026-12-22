@@ -192,11 +192,6 @@ func (e *engine) fsck(ctx context.Context, refs []string, opts ...FsckOption) (*
 		return report, nil
 	}
 
-	// Restoring an image whose binding is removed rebuilds its composefs
-	// image, so a repair is refused where that cannot be done.
-	if err := composefs.Preflight(); err != nil {
-		return report, err
-	}
 	if fsckBeforeFix != nil {
 		fsckBeforeFix()
 	}

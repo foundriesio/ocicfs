@@ -13,7 +13,6 @@ import (
 	"github.com/opencontainers/go-digest"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
-	"github.com/foundriesio/ocicfs/internal/composefs"
 	"github.com/foundriesio/ocicfs/internal/holdstore"
 	"github.com/foundriesio/ocicfs/internal/materialize"
 	"github.com/foundriesio/ocicfs/internal/ocichain"
@@ -141,15 +140,6 @@ func (e *engine) openBuild(ctx context.Context, ref string, cfg PullOptions) (b 
 	}
 	if ok {
 		b.cached = &cached
-		return b, src, root, nil
-	}
-
-	// Finish only reaches mkcomposefs after every layer is downloaded and
-	// unpacked; check it here so a missing binary fails in seconds, not after
-	// the whole download. The cached path above never builds an image and
-	// deliberately stays usable without mkcomposefs.
-	if err := composefs.Preflight(); err != nil {
-		return nil, nil, "", err
 	}
 	return b, src, root, nil
 }

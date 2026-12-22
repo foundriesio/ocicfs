@@ -187,6 +187,10 @@ RUN git clone --depth 1 --branch "${UMOCI_VERSION}" https://github.com/openconta
  && rm -rf /tmp/umoci \
  && umoci --version
 
+# The image has the composefs tools the tests compare with: a test that
+# cannot find them fails instead of skipping.
+ENV OCICFS_TEST_REQUIRE_TOOLS=1
+
 # Share the toolchain caches with bind-mounted workspaces.
 ENV GOMODCACHE=/go/pkg/mod
 ENV GOCACHE=/root/.cache/go-build

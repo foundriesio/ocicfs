@@ -15,7 +15,7 @@ import (
 	erofs "github.com/erofs/go-erofs"
 )
 
-// redirectXattr is the overlay xattr mkcomposefs writes on every by-digest
+// redirectXattr is the overlay xattr WriteImage writes on every by-digest
 // regular file: the view-relative object name the mount's data plane resolves,
 // with a leading slash.
 const redirectXattr = "trusted.overlay.redirect"
@@ -25,7 +25,7 @@ const redirectXattr = "trusted.overlay.redirect"
 // names WriteDump emitted them under. Hardlinked names share an inode and
 // collapse to one entry; inline regular files carry no redirect and
 // contribute nothing. The trusted.overlay.metacopy xattr, which carries the
-// same fs-verity digest, is deliberately not read: mkcomposefs pairs it with
+// same fs-verity digest, is deliberately not read: WriteImage pairs it with
 // a redirect on every by-digest file, so redirects alone name every
 // referenced object. A redirect that does not canonicalize to the expected
 // shape is an error: gc decides deletions from this enumeration, and a name

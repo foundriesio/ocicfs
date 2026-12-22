@@ -475,7 +475,7 @@ func contentSize(entries []composefs.Entry) int64 {
 }
 
 // tempOutput reserves a unique name under dir and removes the placeholder, so
-// mkcomposefs can create the image file fresh; the returned path does not yet exist.
+// WriteImage can create the image file fresh; the returned path does not yet exist.
 func tempOutput(dir string) (string, error) {
 	f, err := os.CreateTemp(dir, ".composefs-*") // #nosec G304 -- store-owned temp dir
 	if err != nil {
